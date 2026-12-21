@@ -1,0 +1,13 @@
+; SHDSP statements: transfers, operations, their pairs and conditions.
+        .SECTION P,CODE
+        PABS    X0,A0   MOVX.W  @R4,X1
+        PADD    X0,Y0,A0 PMULS  X1,Y1,M0 MOVX.W @R4+,X1 MOVY.W @R6+,Y1
+        DCT     PADD    X1,Y1,A1
+        DCF     PSUB    X1,Y0,A1
+        MOVS.W  @R2,Y0
+        MOVS.L  @R5+,X1
+        PSHL    #12,A0
+        NOPX    MOVY.W  @R7,Y0
+        RTS
+        NOP
+        .END

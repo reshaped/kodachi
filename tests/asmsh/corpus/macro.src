@@ -1,0 +1,35 @@
+; Macros, the preprocessor's variables and string functions, conditionals
+; and iterations.
+        .SECTION D,DATA
+NAME    .ASSIGNC "KODACHI"
+COUNT   .ASSIGNA 2 + 1
+        .MACRO  BYTES ARG,FILL=7
+        .DATA.B \ARG,\FILL
+        .ENDM
+        .MACRO  OUTER WHAT
+        BYTES   \WHAT
+        BYTES   \WHAT,8
+        .ENDM
+        .MACRO  TEXT
+        .DATA.B .LEN("\&NAME"), .INSTR("ABABA","BA",2)
+        .DATA.B .LEN(.SUBSTR("ABCDEF",2,3)), \&COUNT
+        .ENDM
+        OUTER   1
+        TEXT
+        .AIF    \&COUNT GT 2
+        .DATA.B 9
+        .AELSE
+        .DATA.B 10
+        .AENDI
+        .AIFDEF UNDEFINED_NAME
+        .DATA.B 11
+        .AENDI
+        .AREPEAT 2
+        .DATA.B 5
+        .AENDR
+I       .ASSIGNA 0
+        .AWHILE \&I LT 3
+        .DATA.B 6
+I       .ASSIGNA \&I + 1
+        .AENDW
+        .END

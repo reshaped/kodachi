@@ -1,0 +1,24 @@
+int byte_lt(const unsigned char *a, const unsigned char *b)
+{
+    return *a < *b;
+}
+
+int word_eq(const unsigned short *a, const unsigned short *b)
+{
+    return *a == *b;
+}
+
+int mixed_lt(const unsigned char *a, const unsigned short *b)
+{
+    return *a < *b;
+}
+
+int signed_lt(const signed char *a, const signed char *b)
+{
+    return *a < *b;
+}
+
+int register_eq(const unsigned char *a, register unsigned char b)
+{
+    return *a == b;
+}

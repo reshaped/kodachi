@@ -1,0 +1,27 @@
+; Instructions in most of their forms, and branches back and forth.
+        .SECTION P,CODE,ALIGN=4
+        .EXPORT _main
+_main:
+        MOV     R4,R1
+        MOV.L   @(4,R5),R2
+        MOV.W   R2,@-R15
+        MOV.B   @R6+,R3
+        MOV.L   R0,@(R0,R7)
+        MOV.L   @(8,GBR),R0
+        MOVA    @(8,PC),R0
+        ADD     #-1,R4
+        CMP/EQ  #0,R0
+        BF      _main
+        CMP/HI  R1,R2
+        BT/S    later
+        SHLL2   R4
+        JSR     @R4
+        STS.L   PR,@-R15
+later:
+        LDC     R1,VBR
+        FMOV.S  @R4+,FR2
+        FADD    FR2,FR4
+        FMOV    DR2,DR4
+        BRA     _main
+        NOP
+        .END

@@ -1,0 +1,15 @@
+; Expressions: the operators, the radixes and the operators that are names.
+        .SECTION D,DATA,ALIGN=4
+here:
+        .DATA.L H'1234*H'10+3
+        .DATA.L (H'FF00&H'0FF0)|H'1
+        .DATA.L H'F0F0^~H'FF
+        .DATA.L -17/3, -17/-3, 17/-3
+        .DATA.L H'12<<4, H'1200>>4
+        .DATA.L B'1011+Q'17+D'10
+        .DATA.L HIGH H'1234, LOW H'1234
+        .DATA.L HWORD H'12345678, LWORD H'12345678
+        .DATA.L $-here
+        .DATA.W "AB"
+        .DATA.B -1, H'7F
+        .END

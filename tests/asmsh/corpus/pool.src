@@ -1,0 +1,17 @@
+; Literal pools: placed after a branch's delay slot, and where .POOL says.
+        .SECTION P,CODE,ALIGN=4
+        MOV.L   #H'12345678,R0
+        MOV.W   #H'2345,R1
+        MOV     #H'7F,R2
+        RTS
+        NOP
+        MOV.L   #H'87654321,R3
+        MOV.L   #H'12345678,R4
+        BRA     next
+        NOP
+        .POOL
+next:
+        MOV.W   #-300,R5
+        RTS
+        NOP
+        .END

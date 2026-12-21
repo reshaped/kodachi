@@ -1,0 +1,16 @@
+; The data directives, their sizes and their alignment.
+size    .EQU    H'20
+        .SECTION D,DATA,ALIGN=4
+        .DATA.B 1,2,3
+        .ALIGN  2
+        .DATA.W H'1234
+        .ALIGN  4
+        .SDATA  "HI"
+        .SDATAZ "Z"
+        .SDATAC "ABC"
+        .RES.B  3
+        .ALIGN  4
+        .FDATA.S F'1.5
+        .FDATA.D F'-2.25D0
+        .DATA.L size
+        .END

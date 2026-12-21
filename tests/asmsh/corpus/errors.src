@@ -1,0 +1,9 @@
+; Lines 3, 5, 7 and 8 each hold an error, and line 4 a warning.
+        .SECTION P,CODE
+        BOGUS   R1,R2
+        MOV     #300,R0
+        BRA     nowhere
+        NOP
+        ADD     R1
+        .DATA.B 1+
+        .END

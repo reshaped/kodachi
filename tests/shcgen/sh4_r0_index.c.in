@@ -1,0 +1,14 @@
+typedef struct Item {
+    int size;
+    struct Item *next;
+    float data[26];
+} Item;
+
+double calc(Item *head, int k) {
+    double sum = 0;
+    while (head) {
+        sum += head->data[k] + head->data[15];
+        head = head->next;
+    }
+    return sum;
+}

@@ -1,0 +1,215 @@
+[functions]                        r26
+driver/command.c
+expand_response       039a0:1071:40r26
+join_arguments         02a50:208:40r26
+parse_command          026b0:918:40r26
+scan_token             02b20:432:40r26
+driver/main.c
+cnvs_main              03f70:320:40r26
+detect_format          05270:198:40r26
+finish_conversion      051c0:172:40r26
+initialize_converter   040b0:404:40r26
+report_error           01390:306:40r26
+driver/options.c
+find_option             02d80:90:40r26
+option_log             02f50:526:40r26
+option_record          02e10:320:40r26
+option_s9               02de0:47:40r26
+option_ws               03dd0:18:40r26
+driver/outputs.c
+append_output          037a0:121:40r26
+free_outputs            038b0:47:40r26
+parse_hex_field        03820:134:40r26
+prepare_outputs        038e0:189:40r26
+prepare_sysrof_ranges  053f0:148:40r26
+validate_elf_ranges     02670:53:40r26
+validate_output_range  036d0:200:40r26
+driver/paths.c
+add_extension          02cd0:162:40r26
+invalid_path           03df0:216:40r26
+set_input_path         03160:182:40r26
+set_output_path       03220:1186:40r26
+unquote_path           03ed0:151:40r26
+elf/convert.c
+convert_elf            01fb0:482:40r26
+convert_elf_segment    02230:227:40r26
+emit_elf_data          02320:660:40r26
+emit_elf_end           021a0:131:40r26
+emit_elf_extra_end     025c0:162:40r26
+elf/reader.c
+elf_half                01f10:55:40r26
+elf_word                01f50:96:40r26
+read_elf_header        01c30:422:40r26
+read_elf_headers       01b90:152:40r26
+read_elf_segment       01de0:292:40r26
+platform/files.c
+close_input             01570:46:40r26
+close_input_stream      01a00:42:40r26
+close_output            015a0:50:40r26
+close_report_stream     01b60:42:40r26
+dos_filename            054b0:53:40r26
+open_input              014d0:87:40r26
+open_input_stream       019c0:49:40r26
+open_output             01530:55:40r26
+open_report_stream      01b20:49:40r26
+write_srecord           01980:51:40r26
+srecord/srecord.c
+decode_hex_digit        01230:78:40r26
+decode_hex_pair         011e0:66:40r26
+emit_header_record      04880:87:40r26
+encode_hex_pair         010a0:90:40r26
+encode_output_name     048e0:179:40r26
+finish_srecord         01100:218:40r26
+srecord_address_width   01000:27:40r26
+write_hex_byte          01070:39:40r26
+write_srecord_address   01020:72:40r26
+sysrof/convert.c
+convert_sysrof         04720:337:40r26
+emit_sysrof_end        05140:122:40r26
+emit_sysrof_extra_end  05340:162:40r26
+emit_sysrof_records    049a0:590:40r26
+read_data_record       04bf0:340:40r26
+write_sysrof_data     04d50:1005:40r26
+sysrof/module.c
+parse_module_header    04420:626:40r26
+prepare_unit           046a0:119:40r26
+read_sysrof_header     04250:457:40r26
+rewind_sysrof          01a30:226:40r26
+sysrof/records.c
+copy_bytes              01280:35:40r26
+read_be16               012e0:20:40r26
+read_be24               01310:30:40r26
+read_be32               012b0:40:40r26
+read_byte                01300:9:40r26
+read_page              01890:145:40r26
+read_record            016c0:450:40r26
+refill_at_boundary      01930:67:40r26
+section_count           05490:27:40r26
+select_record          015e0:212:40r26
+select_width            01330:96:40r26
+
+[symbols]                  r26
+__filbuf                 059f0
+_fclose                  055c0
+_fgets                   05980
+_fopen                   055a0
+_fputs                   05630
+_fread                   05730
+_free                    05710
+_fseek                   05880
+_g_aborted               0b4a4
+_g_append_s9             0cc4e
+_g_banner_copyright      0b46c
+_g_banner_format         0b4b8
+_g_banner_license        0b470
+_g_banner_system         0b474
+_g_banner_title          0b468
+_g_block                 0ca51
+_g_block_index           0cb50
+_g_block_size            0ca50
+_g_checksum              0c260
+_g_checksum_cursor       0c268
+_g_clear_page            0c290
+_g_command_cursor        0cc54
+_g_command_line          0cc60
+_g_completed             0b4a0
+_g_digit_cursor          0c284
+_g_elf_data_types        0b2cc
+_g_elf_ends              0b2bc
+_g_elf_magic             0b4c4
+_g_elf_s9                0b2e0
+_g_encoded_pair          0c280
+_g_entry                 0ca3c
+_g_entry_segment         0ca38
+_g_error                 0cb58
+_g_exit_message          0b4ac
+_g_explicit_address      0ca44
+_g_extensions            0b328
+_g_field_reader          0dc60
+_g_first_output          0cb70
+_g_forced_record_type    0cc4d
+_g_has_entry             0ca34
+_g_has_repeat            0ca45
+_g_header_template       0b478
+_g_hex_byte              0c278
+_g_hex_digit             0c264
+_g_hex_text              0c25c
+_g_hex_word              0c27c
+_g_high_nibble           0c288
+_g_initial_output        0c6a4
+_g_input                 0cc20
+_g_input_path            0c6b4
+_g_line_address_bytes    0ca46
+_g_little_endian         0dc68
+_g_load_address          0cb4c
+_g_log                   0c6a8
+_g_log_requested         0cc4c
+_g_low_nibble            0c270
+_g_messages              0b210
+_g_mode_rb               0b288
+_g_mode_wb               0b284
+_g_module_kind           0ca2c
+_g_options               0b2f8
+_g_output                0cc50
+_g_output_cursor         0c26c
+_g_page_cursor           0b280
+_g_pages                 0c390
+_g_payload               0c838
+_g_payload_cursor        0c6ac
+_g_record_data           0cc38
+_g_record_index          0c28c
+_g_record_sum            0c274
+_g_record_words          0c938
+_g_repeat_count          0ca48
+_g_repeat_index          0ca4c
+_g_report                0cc40
+_g_report_path           0c7b6
+_g_require_address       0cb5c
+_g_response_mode         0b340
+_g_response_option_index 0dc64
+_g_response_separator    0b33c
+_g_section_index         0ca42
+_g_section_segment       0cb54
+_g_segment_bytes         0ca32
+_g_segment_shift         0ca33
+_g_segmented             0ca30
+_g_source                0c6a0
+_g_srecord_byte_count    0c258
+_g_srecord_cursor        0c6b0
+_g_sysrof_address_bytes  0ca31
+_g_sysrof_data_types     0b47c
+_g_sysrof_ends           0b48c
+_g_sysrof_s9             0b4a8
+_g_unit_count            0ca2e
+_g_unit_index            0ca40
+_g_units                 0cb60
+_malloc                  05690
+_remove                  096c0
+_rewind                  05920
+_stock_access            09640
+_stock_close             06cd0
+_stock_exit              05b10
+_stock_fprintf           054f0
+_stock_open              08950
+_stock_printf            05530
+_stock_read              070f0
+_stock_seek              07360
+_strncmp                 05bf0
+
+[names]             r26
+driver/command.c
+scan_token           25
+driver/options.c
+find_option           9
+driver/paths.c
+add_extension         7
+elf/convert.c
+emit_elf_data         4
+convert_elf_segment   4
+elf/reader.c
+read_elf_headers      4
+elf_word             19
+platform/files.c
+dos_filename          2
+sysrof/records.c
+copy_bytes           10

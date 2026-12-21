@@ -1,0 +1,17 @@
+struct fields {
+    unsigned pad : 1;
+    unsigned value : 31;
+};
+
+unsigned store(struct fields *p, unsigned x)
+{
+    p->value = x;
+    return p->value;
+}
+
+extern double f(double, double, double, double, double, double);
+
+double transfer(double a, double b, double c, double d, double e, double g)
+{
+    return f(g, e, d, c, b, a) + a*b + c*d + e*g;
+}

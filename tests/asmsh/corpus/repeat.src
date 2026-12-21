@@ -1,0 +1,20 @@
+; REPEAT loops by an immediate count and by a register.
+        .SECTION P,CODE
+        REPEAT  first,last,#4
+        NOP
+first:
+        NOP
+        NOP
+last:
+        NOP
+        REPEAT  again,done,R3
+        NOP
+again:
+        NOP
+        NOP
+        NOP
+        NOP
+done:
+        RTS
+        NOP
+        .END
