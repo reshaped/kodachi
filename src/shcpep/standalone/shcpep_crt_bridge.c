@@ -5,6 +5,7 @@
 #endif
 
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcpep_crt.h"
 #include "shcpep_driver.h"
 
@@ -265,28 +266,7 @@ char *SHC_CDECL stock_getenv(const char *name)
 
 shcpep_signal_handler SHC_CDECL stock_signal(int sig, shcpep_signal_handler fn)
 {
-#if !defined(_MSC_VER)
-    // Microsoft's 21 (SIGBREAK) and 22 (SIGABRT) are SIGTTIN and
-    // SIGTTOU on macOS and Linux. Passing them through would catch
-    // background terminal I/O and miss SIGABRT.
-    switch (sig) {
-    case SHC_SIGINT:
-        sig = SIGINT;
-        break;
-    case SHC_SIGILL:
-        sig = SIGILL;
-        break;
-    case SHC_SIGSEGV:
-        sig = SIGSEGV;
-        break;
-    case SHC_SIGABRT:
-        sig = SIGABRT;
-        break;
-    case SHC_SIGBREAK:
-        return 0;
-    }
-#endif
-    return signal(sig, fn);
+    return shc_dos_signal(sig, fn);
 }
 
 void SHC_CDECL stock_exit(int code)

@@ -9,6 +9,7 @@
 #endif
 
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcprep_crt.h"
 #include "shcprep_driver.h"
 
@@ -434,27 +435,7 @@ int SHC_CDECL stock_getpid(void)
 shcprep_signal_handler SHC_CDECL stock_signal(int sig,
                                               shcprep_signal_handler fn)
 {
-#if !defined(_MSC_VER)
-    // SIGBREAK has no POSIX counterpart. Its Windows number would
-    // install handle_fatal_signal for a terminal job-control signal.
-    switch (sig) {
-    case SHC_SIGINT:
-        sig = SIGINT;
-        break;
-    case SHC_SIGILL:
-        sig = SIGILL;
-        break;
-    case SHC_SIGSEGV:
-        sig = SIGSEGV;
-        break;
-    case SHC_SIGABRT:
-        sig = SIGABRT;
-        break;
-    default:
-        return 0;
-    }
-#endif
-    return signal(sig, fn);
+    return shc_dos_signal(sig, fn);
 }
 
 SHC_NORETURN void SHC_CDECL stock_exit(int code)

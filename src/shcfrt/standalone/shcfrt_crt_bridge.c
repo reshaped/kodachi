@@ -6,6 +6,7 @@
 #endif
 
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcfrt_crt.h"
 #include "shcfrt_io.h"
 
@@ -492,27 +493,7 @@ int SHC_CDECL stock_getpid(void)
 shcfrt_signal_handler SHC_CDECL stock_signal(int sig,
                                              shcfrt_signal_handler handler)
 {
-#if !defined(_MSC_VER)
-    // Windows SIGBREAK (21) has no POSIX counterpart and collides with
-    // terminal job-control signals on Unix hosts.
-    switch (sig) {
-    case SHC_SIGINT:
-        sig = SIGINT;
-        break;
-    case SHC_SIGILL:
-        sig = SIGILL;
-        break;
-    case SHC_SIGSEGV:
-        sig = SIGSEGV;
-        break;
-    case SHC_SIGABRT:
-        sig = SIGABRT;
-        break;
-    default:
-        return 0;
-    }
-#endif
-    return signal(sig, handler);
+    return shc_dos_signal(sig, handler);
 }
 
 SHC_NORETURN void SHC_CDECL stock_exit(int code)

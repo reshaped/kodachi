@@ -1,8 +1,10 @@
 // Unit tests for SHCGEN's target levels, operand links, register masks and
 // register cache. They also cover literal labels, the stack, SH-4 rounding
 // and the constant folds.
+#include "shc_cmn_wire.h"
 #include "shcgen_addr.h"
 #include "shcgen_cache.h"
+#include "shcgen_crt.h"
 #include "shcgen_emit.h"
 #include "shcgen_expr.h"
 #include "shcgen_fold.h"
@@ -15,8 +17,29 @@
 
 #include <assert.h>
 #include <limits.h>
+#include <signal.h>
 
 static shcgen_cmn_info request;
+static volatile sig_atomic_t caught_signal;
+
+static void SHC_CDECL record_signal(int sig)
+{
+    caught_signal = sig;
+}
+
+// A caught signal resets to SIG_DFL before running its handler, matching the
+// Microsoft runtime so a fault inside a crash handler terminates.
+static void check_signal_reset(void)
+{
+    caught_signal = 0;
+#if !defined(_MSC_VER)
+    assert(stock_signal(SHC_SIGBREAK, record_signal) == SIG_DFL);
+#endif
+    assert(stock_signal(SHC_SIGABRT, record_signal) == SIG_DFL);
+    raise(SIGABRT);
+    assert(caught_signal != 0);
+    assert(stock_signal(SHC_SIGABRT, SIG_DFL) == SIG_DFL);
+}
 
 // Test the levels as numbers. The insertion of SH-2E in R31 changed
 // the values used for SH-3E and SH-4 as well.
@@ -366,6 +389,7 @@ int main(void)
     check_stack();
     check_sh4_rounding();
     check_remainders();
+    check_signal_reset();
     assert(fold_int_le(&neg, &zero, &result) == 0 && result == 1);
     assert(fold_int_le(&zero, &neg, &result) == 0 && result == 0);
     assert(fold_int_le(&zero, &zero, &result) == 0 && result == 1);

@@ -79,6 +79,21 @@ def check(driver: Path, work: Path) -> None:
                     (12, bytes.fromhex("0b002ae0"))], text
     obj.unlink()
 
+    # From R01 on, SHCFRT and SHCGEN accept strings past 512 bytes.
+    if driver.parent.name in ("r01", "r03", "r04", "r08", "r11", "r13"):
+        staff = "".join(chr(0x41 + (i % 26)) for i in range(0x587))
+        pooled = "".join(chr(0x61 + (i % 26)) for i in range(700))
+        source.write_text(f'const unsigned char staff[0x588] = "{staff}";\n'
+                          "const int after = 0x12345678;\n"
+                          f'const char *credits(void) {{ return "{pooled}"; }}\n')
+        result = subprocess.run([driver, *args], cwd=work, env={}, capture_output=True, timeout=30)
+        assert result.returncode == 0, result
+        payload = b"".join(chunk for _, chunk in text_records(obj))
+        assert staff.encode() + b"\0" in payload, len(payload)
+        assert (0x12345678).to_bytes(4, "little") in payload, len(payload)
+        assert pooled.encode() + b"\0" in payload, len(payload)
+        obj.unlink()
+
     # Explicit SHC_LIB takes precedence. Never mix in another release's stages.
     result = subprocess.run([driver, *args], cwd=work, env={"SHC_LIB": "missing"},
                             capture_output=True, timeout=30)

@@ -8,6 +8,7 @@
 #endif
 
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcmdl_driver.h"
 
 #include <signal.h>
@@ -356,24 +357,7 @@ SHC_NORETURN int SHC_CDECL stock_exit(int code)
 
 shcmdl_signal_handler SHC_CDECL stock_signal(int sig, shcmdl_signal_handler fn)
 {
-#if !defined(_MSC_VER)
-    // Windows SIGBREAK (21) has no POSIX counterpart and collides with
-    // terminal job-control signals on Unix hosts.
-    switch (sig) {
-    case SHC_SIGINT:
-        return signal(SIGINT, fn);
-    case SHC_SIGILL:
-        return signal(SIGILL, fn);
-    case SHC_SIGSEGV:
-        return signal(SIGSEGV, fn);
-    case SHC_SIGABRT:
-        return signal(SIGABRT, fn);
-    default:
-        return SIG_DFL;
-    }
-#else
-    return signal(sig, fn);
-#endif
+    return shc_dos_signal(sig, fn);
 }
 
 char *SHC_CDECL stock_tmpnam(char *buf)

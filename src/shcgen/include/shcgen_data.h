@@ -51,9 +51,13 @@ extern int g_int_nesting_depth;
 // comparison that reads g_sud_dc_elem_type, by the order of these
 // declarations.
 #define SHCGEN_SUD_BUFFER_BYTES 0xa8c
-// The bytes g_sud_string_buffer has for a string from INT. The original reads a
-// string of any length into it, so a longer one overruns it.
+// The bytes g_sud_string_buffer has for a string from INT. Through R32, SHCFRT
+// caps a string literal at 512 bytes; from R01 on it caps it at 32766.
+#if SHC_RELEASE >= 5101
+#define SHCGEN_SUD_STRING_BYTES 0x8004
+#else
 #define SHCGEN_SUD_STRING_BYTES 520
+#endif
 #if SHC_VC4 &&                                                                 \
     (SHC_RELEASE == 5010 || SHC_RELEASE == 5026 || SHC_RELEASE == 5103)
 extern char g_sud_buffer[];

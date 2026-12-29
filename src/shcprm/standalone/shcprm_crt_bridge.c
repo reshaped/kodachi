@@ -8,6 +8,7 @@
 #endif
 
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcprm_crt.h"
 #include "shcprm_driver.h"
 
@@ -495,31 +496,8 @@ int SHC_CDECL stock_atoi(const char *str)
 void *(SHC_CDECL *SHC_CDECL stock_signal(int sig,
                                          void(SHC_CDECL *fn)(int)))(int)
 {
-#if defined(_MSC_VER)
-    (void)signal(sig, fn);
+    (void)shc_dos_signal(sig, fn);
     return 0;
-#else
-    int posix_sig;
-
-    switch (sig) {
-    case SHC_SIGINT:
-        posix_sig = SIGINT;
-        break;
-    case SHC_SIGILL:
-        posix_sig = SIGILL;
-        break;
-    case SHC_SIGSEGV:
-        posix_sig = SIGSEGV;
-        break;
-    case SHC_SIGABRT:
-        posix_sig = SIGABRT;
-        break;
-    default:
-        return 0;
-    }
-    (void)signal(posix_sig, fn);
-    return 0;
-#endif
 }
 
 void SHC_CDECL stock_rewind(shc_file *fp)

@@ -10,6 +10,7 @@
 
 #include "shc_cmn_wire.h"
 #include "shc_dos_env.h"
+#include "shc_dos_signal.h"
 #include "shcgen_crt.h"
 #include "shcgen_driver.h"
 
@@ -266,22 +267,7 @@ SHC_NORETURN void SHC_CDECL stock_exit(int code)
 shcgen_signal_handler SHC_CDECL stock_signal(int sig,
                                              shcgen_signal_handler handler)
 {
-#if defined(_MSC_VER)
-    return signal(sig, handler);
-#else
-    switch (sig) {
-    case SHC_SIGINT:
-        return signal(SIGINT, handler);
-    case SHC_SIGILL:
-        return signal(SIGILL, handler);
-    case SHC_SIGSEGV:
-        return signal(SIGSEGV, handler);
-    case SHC_SIGABRT:
-        return signal(SIGABRT, handler);
-    default:
-        return SIG_DFL;
-    }
-#endif
+    return shc_dos_signal(sig, handler);
 }
 
 char *SHC_CDECL stock_tmpnam(char *buf)
