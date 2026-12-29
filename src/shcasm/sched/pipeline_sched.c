@@ -5,6 +5,9 @@
 #include "shcasm_listing.h"
 #include "shcasm_sched.h"
 #include "shcasm_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcasm_v4_rules.h"
+#endif
 
 #define ENTRY_OPCODE(index) (g_pipeline_window[index].rec.opcode & 0xff)
 #define ENTRY_OP1(index) (g_pipeline_window[index].rec.u1.op1)
@@ -341,11 +344,17 @@ void SHC_CDECL compute_pipeline_operand_masks(void)
 #define IS_UNMASKED_FPU(opcode) 0
 #define LOADS_FPSCR(rec, opcode) 0
 #endif
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#define BARRIER_FLAGS(rec)                                                     \
+    (SHCASM_VOLATILE_FENCE(rec) || SHCASM_SIDE_ORDER_FENCE(rec))
+#else
+#define BARRIER_FLAGS(rec) ((rec)->flags & SHCASM_SCHEDULE_BARRIER)
+#endif
 #define IS_BARRIER(rec, opcode)                                                \
     ((opcode) == SHC_OP_SLEEP || (opcode) == SHC_OP_TAS ||                     \
      (opcode) == SHC_OP_PREF || (opcode) == SHC_OP_CASEJMP ||                  \
      (opcode) == SHC_OP_ASM || IS_UNMASKED_FPU(opcode) ||                      \
-     ((rec)->flags & SHCASM_SCHEDULE_BARRIER) || LOADS_FPSCR(rec, opcode) ||   \
+     BARRIER_FLAGS(rec) || LOADS_FPSCR(rec, opcode) ||                         \
      ((opcode) == SHC_OP_LDC && (((rec)->u2.op2->reg & 0xff) == SHC_REG_SR ||  \
                                  ((rec)->u2.op2->reg & 0xff) == SHC_REG_VBR)))
 
@@ -409,6 +418,11 @@ void SHC_CDECL compute_pipeline_opcode_masks_and_flags(void)
             write_regs[0] = write_regs[1] = ALL_REGISTERS;
             memory_write = 1;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (SHCASM_VOLATILE_ORDERS(inst_rec)) {
+            memory_write = 1;
+        }
+#endif
         if (g_pipeline_op_t_bit_use[opcode] & SHCASM_PIPELINE_WRITES_T) {
             write_regs[1] |= SPECIAL_BIT(SHC_REG_SR);
         }
@@ -449,7 +463,12 @@ void SHC_CDECL compute_pipeline_opcode_masks_and_flags(void)
 // R26 and R28 don't reduce a special register's index into
 // g_register_bit_masks. SR and the registers after it read the words past the
 // table, where g_output_channels lies.
-#if SHC_RELEASE == 5026 || SHC_RELEASE == 5028
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#define SECOND_WORD_BIT(reg)                                                   \
+    (shcasm_specreg_enabled()                                                  \
+         ? REGISTER_BIT((reg) - SPECIAL_REGISTER_GAP)                          \
+         : g_register_bit_masks[(reg) - SPECIAL_REGISTER_GAP])
+#elif SHC_RELEASE == 5026 || SHC_RELEASE == 5028
 #define SECOND_WORD_BIT(reg) g_register_bit_masks[(reg) - SPECIAL_REGISTER_GAP]
 #else
 #define SECOND_WORD_BIT(reg) REGISTER_BIT((reg) - SPECIAL_REGISTER_GAP)
@@ -518,6 +537,9 @@ void SHC_CDECL reset_pipeline_state(void)
 {
     short index;
 
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    SHCASM_READY_WAVE_RESET();
+#endif
     g_pipeline_first_scheduled = SHCASM_PIPELINE_UNSCHEDULED;
     g_pipeline_last_scheduled = SHCASM_PIPELINE_UNSCHEDULED;
     g_pipeline_input_exhausted = g_pipeline_end_of_stream = 0;
@@ -664,11 +686,48 @@ void SHC_CDECL schedule_pipeline_window(void)
     short prior_blocked;
     int index;
     short blocked;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    int position;
+#endif
 
     // Scheduling one entry can let in another that was refused. So the passes
     // repeat until the number refused stops changing. Both counts are one more
     // than that number.
     last = (short)g_pipeline_window_last_index;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    SHCASM_READY_WAVE_PREPARE(last);
+    prior_blocked = 0;
+    blocked = 1;
+    while (prior_blocked != blocked) {
+        prior_blocked = blocked;
+        blocked = 1;
+        for (position = 0; position < SHCASM_READY_WAVE_COUNT(last);
+             position++) {
+            index = SHCASM_READY_WAVE_INDEX(position);
+            if (IS_READY(index)) {
+                if (shcasm_sched_can_issue(index)) {
+                    commit_scheduled_pipeline_entry(index);
+                } else {
+                    blocked++;
+                }
+            }
+        }
+    }
+    if (g_pipeline_last_scheduled == SHCASM_PIPELINE_UNSCHEDULED &&
+        shcasm_mul_force_pick(last)) {
+        return;
+    }
+    if (g_pipeline_last_scheduled == SHCASM_PIPELINE_UNSCHEDULED) {
+        for (position = 0; position < SHCASM_READY_WAVE_COUNT(last);
+             position++) {
+            index = SHCASM_READY_WAVE_INDEX(position);
+            if (IS_READY(index)) {
+                commit_scheduled_pipeline_entry(index);
+                break;
+            }
+        }
+    }
+#else
     prior_blocked = 0;
     blocked = 1;
     while (prior_blocked != blocked) {
@@ -692,6 +751,7 @@ void SHC_CDECL schedule_pipeline_window(void)
             }
         }
     }
+#endif
 }
 
 int SHC_CDECL pipeline_entry_uses_memory_stage(int index)
@@ -798,6 +858,9 @@ void SHC_CDECL release_pipeline_entry_successors(short index)
             }
         }
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    SHCASM_READY_WAVE_PROMOTE(index);
+#endif
 }
 
 void SHC_CDECL clear_pipeline_entry_and_dependencies(short index)
@@ -860,7 +923,11 @@ void SHC_CDECL commit_scheduled_pipeline_entry(int index)
     }
     if (opcode == SHC_OP_MUL || opcode == SHC_OP_MULS ||
         opcode == SHC_OP_MULU || opcode == SHC_OP_MAC) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        g_pipeline_mac_busy = (char)shcasm_mul_busy_count();
+#else
         g_pipeline_mac_busy = MAC_BUSY_INSTRUCTIONS;
+#endif
     } else if (opcode == SHC_OP_LDS && IS_MAC_REGISTER(ENTRY_OP2(index))) {
         g_pipeline_mac_busy = 0;
     } else if (opcode == SHC_OP_STS && IS_MAC_REGISTER(ENTRY_OP1(index))) {

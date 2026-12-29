@@ -3,6 +3,9 @@
 #include "shcmdl_crt.h"
 #include "shcmdl_driver.h"
 #include "shcmdl_opt.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 il_node *SHC_CDECL reassociate_expression(il_node *expr)
 {
@@ -72,11 +75,20 @@ il_node *SHC_CDECL reassociate_expression(il_node *expr)
         if ((expr->flag & IL_HAS_SIDE_EFFECT) != 0) {
             g_reassoc_side_effect = 1;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcmdl_iv_literal_kept_set(expr);
+#endif
         if (collect_reassociation_terms(expr, kind, 0, (int)expr->op,
                                         operand_index(expr)) ==
             REASSOC_NO_MEMORY) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            g_shcmdl_iv_literal_kept = 0;
+#endif
             free_term_list();
         } else {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            g_shcmdl_iv_literal_kept = 0;
+#endif
             placeholder = new_const_node(
                 (unsigned char)(expr->type & TY_UNQUALIFIED_MASK), 0);
             result = placeholder;
@@ -338,6 +350,12 @@ int SHC_CDECL collect_reassociation_terms(il_node *node, short kind, short neg,
     for (cur = g_term_list; cur != 0; prev = cur, cur = cur->next) {
         incoming = term->node;
         listed = cur->node;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (listed->op == IL_CONST && incoming->op != IL_CONST &&
+            g_shcmdl_iv_literal_kept != 0) {
+            continue;
+        }
+#endif
         if (g_reassoc_side_effect == 0) {
             if ((signed char)incoming->nodes > (signed char)listed->nodes ||
                 (incoming->op == IL_ID && listed->op == IL_ID &&

@@ -7,6 +7,9 @@
 #include "shcasm_platform.h"
 #include "shcasm_relax.h"
 #include "shcasm_state.h"
+#if defined(SHC_SF3)
+#include "shcasm_v4_rules.h"
+#endif
 
 // compute_record_code_size estimates a nested MOVI from a probe, a scratch
 // record of size long. From R01 on the estimate depends on the value, so the
@@ -550,9 +553,14 @@ void SHC_CDECL relax_return_record(shcasm_relax_record *rec, int pass)
 #define COND_MAX_BYTES 254
 #define UNKNOWN_DISPLACEMENT 0x7fffffff
 
-void SHC_CDECL relax_call_record(shcasm_relax_record *rec, int pass)
-{
+void SHC_CDECL relax_call_record(shcasm_relax_record *rec, int pass){
+#if defined(SHC_SF3)
+#define SHCASM_RELAX_CALL_SLACK 1
+#endif
 #include "relax_branch.inc"
+#if defined(SHC_SF3)
+#undef SHCASM_RELAX_CALL_SLACK
+#endif
 }
 
 int SHC_CDECL compute_branch_displacement(shcasm_relax_record *rec, int pass)

@@ -12,6 +12,9 @@
 #include "shcpep_registers.h"
 #include "shcpep_reorder.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define MSG_BAD_SUA_TYPE 4750
 #define MSG_NO_LABEL_SYMBOL 4711
@@ -190,6 +193,9 @@ shcpep_node *SHC_CDECL load_next_code_node(void)
             track_stack_pointer_travel(node, rec);
         }
         op = rec->op;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        SHCPEP_SWEND_RECORD(op, g_cur_block_head->labno);
+#endif
         if (op == SHC_OP_CALL || op == SHC_OP_MOVA_PC || op == SHC_OP_MOVI ||
             op == SHC_OP_MOVA_FC) {
             count_record_label_references(rec);
@@ -237,6 +243,9 @@ shcpep_node *SHC_CDECL load_next_code_node(void)
             }
             g_cur_block_head->labno = rec->u1.lbl.labno;
             if (rec->op == SHC_OP_LABEL) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                SHCPEP_SWEND_LABEL(g_last_block, rec->u1.lbl.labno);
+#endif
                 // Preceding labels with no intervening code name the
                 // same address. Give each this label as its alias.
                 prev = find_preceding_nonempty_block(g_cur_block_head);
@@ -244,6 +253,9 @@ shcpep_node *SHC_CDECL load_next_code_node(void)
                     g_current_symbol =
                         find_label_symbol_of_label_only_block(prev);
                     if (g_current_symbol != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                        SHCPEP_SWEND_WALK(g_current_symbol, rec->u1.lbl.labno);
+#endif
                         g_current_symbol->alias_labno = rec->u1.lbl.labno;
                     }
                     prev = find_preceding_nonempty_block(prev);

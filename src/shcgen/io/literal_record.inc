@@ -4,7 +4,11 @@
 // the tables. The second, literal_operand_cases.inc under POOL_INSERT, looks
 // them up again. That switch adds to the tables those they lack, PIC literals
 // aside.
+#if defined(SHC_SF3)
+code_bytes = shcgen_pool_record_size(rec, (short)compute_record_code_size(rec));
+#else
 code_bytes = (short)compute_record_code_size(rec);
+#endif
 // From R28, VC4 switches on opcode, as decide_literal_pool_placement's locals
 // say.
 #if SHC_VC4 && SHC_RELEASE >= 5028

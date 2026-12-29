@@ -2,6 +2,9 @@
 // basic ones and their derived uses, and the edits that reduce them in the
 // live tree.
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // insert_induction_increment sets these il_node.flag bits on the increment it
 // builds and on the comma that holds it. What the original means by them
@@ -361,6 +364,11 @@ void SHC_CDECL strength_reduce_induction_vars(void)
     for (i = 1; i < IV_TABLE_SIZE; i++) {
 #if SHC_RELEASE >= 5103
         g_test_replace_ok = 1;
+#elif defined(SHC_SATURN) || defined(SHC_SF3)
+        if (SHCMDL_SPECIAL_CHANGE_ENABLED(g_cmn_info) ||
+            shcmdl_iv_test_replace() != 0) {
+            g_test_replace_ok = 1;
+        }
 #else
         // Through R01, while special_change is off, g_test_replace_ok keeps
         // its value from the loop before.

@@ -1,5 +1,8 @@
 // Count the uses that choose the statement's R0 candidate.
 #include "shcgen_r0.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL count_deref_use(shcgen_node *id)
 {
@@ -15,7 +18,12 @@ void SHC_CDECL count_deref_use(shcgen_node *id)
         entry->count = 1;
         g_deref_count_cursor++;
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (g_r0_candidate == 0 ||
+        SHCGEN_R0VAR_REPLACES(g_r0_candidate->count, entry->count)) {
+#else
     if (g_r0_candidate == 0 || g_r0_candidate->count < entry->count) {
+#endif
         g_r0_candidate = entry;
     }
 }

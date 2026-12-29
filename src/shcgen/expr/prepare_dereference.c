@@ -6,6 +6,9 @@
 #include "shcgen_scratch_reg.h"
 #include "shcgen_template_plan.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Whether n's value goes in a floating-point register.
 #define FP_VALUE(n)                                                            \
@@ -134,9 +137,14 @@ void SHC_CDECL prepare_dereference_node(shcgen_node *node)
                                              SHC_EA_MODE_MASK)) ==
                       SHC_EA_IMMEDIATE &&
                   (ref = desc->value.labels) != 0 && ref->lab1 == 0 &&
-                  (g_symbol_table[SHCGEN_ABS_INDEX(ref ? (int)ref->lab0 : 0)]
-                       .attr &
-                   SHCGEN_ATTR_GBR_MASK) != 0)) {
+                  ((g_symbol_table[SHCGEN_ABS_INDEX(ref ? (int)ref->lab0 : 0)]
+                        .attr &
+                    SHCGEN_ATTR_GBR_MASK) != 0
+#if defined(SHC_SF3)
+                   ||
+                   (node->parent != 0 && shcgen_store_value_first(node->parent))
+#endif
+                       ))) {
                 // Where node is no function, an address operand without its
                 // SHCGEN_EA_ADDRESS names node's memory. An indexed one serves
                 // so only as a location, such as a store's target. An indexed

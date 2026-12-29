@@ -3,6 +3,9 @@
 #include <limits.h>
 
 #include "shcmdl_loop.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // The step's magnitude in make_unrolled_limit and trip_span_covers_step.
 // VC4.1 builds its originals only from the signed conditional: from the
@@ -140,8 +143,14 @@ void SHC_CDECL hoist_invariants_in_tree(il_node *node)
 
     case IL_QUALIFY:
     case IL_B_QUALIFY:
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcmdl_iv_licm_pass(g_licm_pass, 1) == 0 &&
+            ((node->type & TY_BASE_MASK) == TY_POINTER ||
+             TY_IS_ARRAY(node->type))) {
+#else
         if (g_licm_pass == 0 && ((node->type & TY_BASE_MASK) == TY_POINTER ||
                                  TY_IS_ARRAY(node->type))) {
+#endif
             node->invno = node->child->invno;
         } else {
             node->invno = 0;

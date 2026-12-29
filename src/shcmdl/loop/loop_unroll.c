@@ -2,6 +2,9 @@
 // search for a loop's counter and the scan for derived induction uses live here
 // too.
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // A body that repeats in place holds fewer statements than this.
 #define SMALL_LOOP_STATEMENT_LIMIT 10
@@ -202,6 +205,9 @@ void SHC_CDECL unroll_loop_by_four(loop_rec *loop)
     }
     free_tree(trial_parent);
     unrolled = replicate_loop_body(copy_tree(COPY_SUBTREE, g_cur_loop->node));
+#if defined(SHC_SF3)
+    g_shcmdl_gcse_unrolled = 1;
+#endif
     insert_before(g_cur_loop->node, unrolled);
     // A break in the copy must also skip the loop, which runs the trips the
     // copy leaves.
@@ -464,6 +470,12 @@ void SHC_CDECL scan_derived_induction_expr(il_node *node, il_node *copy)
                 node->ivno = node->child->ivno;
                 break;
             }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            if (src_rank > dst_rank && (shcmdl_iv_rules() & 1) != 0) {
+                node->ivno = node->child->ivno;
+                break;
+            }
+#endif
             if (dst_rank == src_rank) {
 #if !(SHC_VC4 && (SHC_RELEASE == 5010 || SHC_RELEASE == 5101))
                 unsigned char cast_type;
@@ -503,6 +515,11 @@ void SHC_CDECL scan_derived_induction_expr(il_node *node, il_node *copy)
         }
         if ((lhs->ivno != 0 && g_cur_loop->lpnumber <= lhs->next->invno) ||
             (lhs->next->ivno != 0 && g_cur_loop->lpnumber <= lhs->invno)) {
+#if defined(SHC_SF3)
+            if (shcmdl_iv_addr_stop(node, lhs->ivno == 0 ? lhs : lhs->next)) {
+                return;
+            }
+#endif
             iv_operand = (lhs->ivno != 0) ? lhs : lhs->next;
             // copy_tree clears ivno in the copy below its root, so
             // copy_operand falls back to copy->child->next when neither copy

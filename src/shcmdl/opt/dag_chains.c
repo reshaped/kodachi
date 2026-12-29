@@ -6,6 +6,9 @@
 #include "shcmdl_dag.h"
 #include "shcmdl_driver.h"
 #include "shcmdl_opt.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 void SHC_CDECL build_dag_chains(int make_du)
 {
@@ -203,14 +206,22 @@ bblock *SHC_CDECL cse_find_common_block(il_node *head, int memory_kind)
                 if (is_not_control_condition(statement->node) == 0) {
                     if (stmts_modify_expr(statement, head, memory_kind,
                                           CSE_SCAN_DOMINATOR_TAIL) != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                        shcmdl_gcse_reinsert(cse_drop_class_head(head));
+#else
                         cse_reinsert_class(cse_drop_class_head(head));
+#endif
                         dom = 0;
                         break;
                     }
                 }
             }
             if (cse_paths_kill_expr(dom, old_dom, head, memory_kind) != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                shcmdl_gcse_reinsert(cse_drop_class_head(head));
+#else
                 cse_reinsert_class(cse_drop_class_head(head));
+#endif
                 dom = 0;
                 break;
             }
@@ -227,7 +238,11 @@ bblock *SHC_CDECL cse_find_common_block(il_node *head, int memory_kind)
             if (statement != 0) {
                 if (stmts_modify_expr(statement, head, memory_kind,
                                       CSE_SCAN_DOMINATOR_TAIL) != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    shcmdl_gcse_reinsert(cse_drop_class_head(head));
+#else
                     cse_reinsert_class(cse_drop_class_head(head));
+#endif
                     dom = 0;
                     break;
                 }
@@ -260,7 +275,11 @@ bblock *SHC_CDECL cse_find_common_block(il_node *head, int memory_kind)
         }
     }
     if (g_cse_split_head != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcmdl_gcse_split(g_cse_split_head);
+#else
         cse_reinsert_class(g_cse_split_head);
+#endif
     }
     return dom;
 }

@@ -5,6 +5,9 @@
 #include "shcpep_records.h"
 #include "shcpep_registers.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 int SHC_CDECL count_common_tail_records(shcpep_node *block_a,
                                         shcpep_node *block_b,
@@ -28,6 +31,9 @@ int SHC_CDECL count_common_tail_records(shcpep_node *block_a,
     signed char scratch;
 
     count = 0;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    shcpep_xjump_reset();
+#endif
     first_b = 0;
     first_a = 0;
     previous = 0;
@@ -48,6 +54,9 @@ int SHC_CDECL count_common_tail_records(shcpep_node *block_a,
             return 0;
         }
         scratch = (signed char)branch->tmp;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcpep_xjump_jt(branch->tmp, -1);
+#endif
         break;
     case SHCPEP_TAIL_JUMPS_IN:
         if (b == 0 || (b->op != SHC_OP_JUMP && b->op != SHC_OP_RETURN) ||
@@ -55,6 +64,10 @@ int SHC_CDECL count_common_tail_records(shcpep_node *block_a,
             return 0;
         }
         scratch = (signed char)b->tmp;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcpep_xjump_jt(branch->tmp, b->tmp);
+        shcpep_ret_pair(branch, b, &scratch);
+#endif
         b = find_previous_psd_record(block_b, b);
         break;
     default:
@@ -191,10 +204,16 @@ int SHC_CDECL count_common_tail_records(shcpep_node *block_a,
         if (count == previous) {
             break;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcpep_xjump_tail_add(b);
+#endif
         a = find_previous_psd_record(block_a, a);
         b = find_previous_psd_record(block_b, b);
         previous = count;
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    shcpep_xjump_prev(block_a, first_a, block_b, first_b);
+#endif
     *tail_a = first_a;
     *tail_b = first_b;
     if (g_stage_flags & SHCPEP_TRACE_REGISTERS) {

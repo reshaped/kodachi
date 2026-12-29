@@ -14,7 +14,7 @@ from shcgen.cli import STRESS
 # function on SH-4. R01 still uses R32's back end.
 OBJECTS = {
     ("r10",): "8afe2e44fcfca77b9b90f0de1e8beeec1d71ffa8898bde69029ab19eb67383d5",
-    ("r26", "r28"): "81404556d026da455c1d0c61a208884842e2b488c598f1d6e9cfcc2555db10cd",
+    ("r26", "r28", "saturn", "sf3"): "81404556d026da455c1d0c61a208884842e2b488c598f1d6e9cfcc2555db10cd",
     ("r31", "r32", "r01"): "abcab13439dc9992101148021351e39f8fa70f55a64ca84b7b8f8463aa3ba2a7",
     ("r03", "r04", "r08", "r11", "r13"): "0913ff7c6472bdf837d7c89ccd576ef455e833843765022ed3508eba703f35c6",
 }
@@ -22,7 +22,8 @@ OBJECTS = {
 
 def check_optimizer(driver: Path, work: Path) -> None:
     (work / "demo.c").write_text(STRESS)
-    subprocess.run([driver, "-cpu=sh4", "-endian=little", "-op=1", "-speed", "demo.c", "-object=demo.obj"],
+    extra = ["-profile=r26"] if driver.parent.name in ("saturn", "sf3") else []
+    subprocess.run([driver, *extra, "-cpu=sh4", "-endian=little", "-op=1", "-speed", "demo.c", "-object=demo.obj"],
                    cwd=work, env={}, check=True, capture_output=True, timeout=30)
     records = parse_sysrof_records((work / "demo.obj").read_bytes())
     # Omit the headers with source and time information. Keep section
@@ -62,6 +63,46 @@ def check_switch(driver: Path, carver: Path, work: Path) -> None:
         table, = [line.split() for line in report.splitlines() if "case.w" in line]
         assert int(table[1], 16) - int(table[0], 16) == 16 * 2, report
         assert "unknown" not in report, report
+
+
+def check_profiles(driver: Path, work: Path) -> None:
+    if driver.parent.name not in ("saturn", "sf3"):
+        return
+    # Stock R26 tests p->flag in R2 (2228); pre-5.0 GEN_TST_R0 loads and tests in R0 (2008).
+    (work / "mask.c").write_text(
+        "struct pl { char flag; int bits; };\n"
+        "extern struct pl pls[2];\n"
+        "extern void on_hit(int);\n"
+        "void scan(int i) { if (pls[i].flag) on_hit(i); }\n"
+    )
+    profiles = (
+        ("saturn", "burning-rangers", "sbl601", "bup", "cpk", "adx", "ffs")
+        if driver.parent.name == "saturn"
+        else ("cps3", "sf3", "3s", "2i", "ng", "ng-sound")
+    )
+    subprocess.run(
+        [driver, "-profile=r26", "-cpu=sh2", "-op=1", "-speed", "mask.c", "-object=r26.obj"],
+        cwd=work, env={}, check=True, capture_output=True, timeout=30,
+    )
+    r26_code = b"".join(chunk for _, chunk in text_records(work / "r26.obj"))
+    assert bytes.fromhex("2008") not in r26_code, r26_code.hex()
+
+    for prof in (None, *profiles):
+        out = work / "prof.obj"
+        out.unlink(missing_ok=True)
+        extra = [f"-profile={prof}"] if prof else []
+        subprocess.run(
+            [driver, *extra, "-cpu=sh2", "-op=1", "-speed", "mask.c", "-object=prof.obj"],
+            cwd=work, env={}, check=True, capture_output=True, timeout=30,
+        )
+        code = b"".join(chunk for _, chunk in text_records(out))
+        assert bytes.fromhex("2008") in code and code != r26_code, (prof, code.hex())
+
+    bad = subprocess.run(
+        [driver, "-profile=unknown", "-cpu=sh2", "mask.c", "-object=bad.obj"],
+        cwd=work, env={}, capture_output=True, timeout=30,
+    )
+    assert bad.returncode != 0 and b"unknown profile" in bad.stderr, bad
 
 
 def check(driver: Path, work: Path) -> None:
@@ -116,4 +157,5 @@ if __name__ == "__main__":
         check(shc, Path(tmp))
         check_optimizer(shc, Path(tmp))
         check_switch(shc, Path(sys.argv[2]).resolve(), Path(tmp))
+        check_profiles(shc, Path(tmp))
     print(f"driver: {shc.parent.name} PASSED")

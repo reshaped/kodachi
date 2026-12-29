@@ -8,6 +8,9 @@
 #include "shcgen_ofa.h"
 #include "shcgen_psd.h"
 #include "shcgen_sua.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL emit_psd_record(shcgen_psd *rec, int pool_size)
 {
@@ -20,6 +23,12 @@ void SHC_CDECL emit_psd_record(shcgen_psd *rec, int pool_size)
     short filno;
     unsigned short linno;
     short asa_kind;
+
+#if defined(SHC_SF3)
+    if (shcgen_or_index_hold(rec, pool_size)) {
+        return;
+    }
+#endif
 
     is_return = (signed char)(rec->op == SHC_OP_RETURN);
     is_exit = (signed char)(rec->op == SHC_OP_EXIT);

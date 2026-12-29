@@ -2,6 +2,9 @@
 // their order.
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // Repeat eliminate_dead_stores and the expression passes while it changes the
 // tree. VC6 builds R04 to R13's original only from this do-while: its code
@@ -27,6 +30,9 @@
 
 void SHC_CDECL optimize_function(void)
 {
+#if defined(SHC_SF3)
+    g_shcmdl_gcse_unrolled = 0;
+#endif
 #if SHC_RELEASE >= 5101
     g_aggregate_pass_done = 0;
 #endif
@@ -175,6 +181,9 @@ void SHC_CDECL optimize_function(void)
         }
     }
 
+#if defined(SHC_SF3)
+    shcmdl_iv_start0();
+#endif
     global_cse();
     g_cse_changed = 0;
     common_subexpression_elimination();

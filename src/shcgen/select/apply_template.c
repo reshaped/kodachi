@@ -470,6 +470,12 @@ void SHC_CDECL apply_template_to_node(shcgen_node *node,
             g_avoid_reg_mask |=
                 (unsigned short)ea_register_mask(&node->desc->value);
         }
+#if defined(SHC_SF3)
+        {
+            unsigned short shcgen_store_addr_avoid(const shcgen_node *n);
+            g_avoid_reg_mask |= shcgen_store_addr_avoid(node);
+        }
+#endif
         g_avoid_reg_mask &= SHCGEN_SCRATCH_GPR_MASK;
         // All of R0..R3 would set none of them apart. The mask then takes the
         // value's registers and one slot's GPR bit: the last filled move

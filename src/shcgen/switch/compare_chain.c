@@ -3,6 +3,9 @@
 #include "shcgen_memory.h"
 #include "shcgen_psd.h"
 #include "shcgen_switch.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Whether value fits CMP/EQ #imm,R0, whose immediate is a signed byte.
 #define FITS_CMP_EQ(value) ((value) >= -128 && (value) <= 127)
@@ -63,20 +66,38 @@ unsigned short SHC_CDECL emit_switch_compare_chain(unsigned int serial,
                 emit_psd_record(&g_psd_scratch, 0);
                 dispatch_regs |= SHCGEN_SWITCH_REGS;
             }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            fill_psd_record(&g_psd_scratch, SHC_OP_JUMPT, SHC_SIZE_LONG, 0,
+                            serial, filno, linno,
+                            make_label_operand(CURRENT_CASE.label), 0, 0,
+                            shcgen_chain_scratch_reg());
+            emit_psd_record(&g_psd_scratch, 0);
+            dispatch_regs |= shcgen_chain_jump_regs(SHCGEN_R1_MASK);
+#else
             fill_psd_record(&g_psd_scratch, SHC_OP_JUMPT, SHC_SIZE_LONG, 0,
                             serial, filno, linno,
                             make_label_operand(CURRENT_CASE.label), 0, 0,
                             SHC_REG_R1);
             emit_psd_record(&g_psd_scratch, 0);
             dispatch_regs |= SHCGEN_R1_MASK;
+#endif
         }
     }
     if (g_switch_default_label != 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        fill_psd_record(&g_psd_scratch, SHC_OP_JUMP, SHC_SIZE_LONG, 0, serial,
+                        filno, linno,
+                        make_label_operand(g_switch_default_label), 0, 0,
+                        shcgen_chain_scratch_reg());
+        emit_psd_record(&g_psd_scratch, 0);
+        dispatch_regs |= shcgen_chain_jump_regs(SHCGEN_R1_MASK);
+#else
         fill_psd_record(
             &g_psd_scratch, SHC_OP_JUMP, SHC_SIZE_LONG, 0, serial, filno, linno,
             make_label_operand(g_switch_default_label), 0, 0, SHC_REG_R1);
         emit_psd_record(&g_psd_scratch, 0);
         dispatch_regs |= SHCGEN_R1_MASK;
+#endif
     }
     return dispatch_regs;
 }

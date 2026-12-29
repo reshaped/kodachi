@@ -56,10 +56,12 @@ Build [SHC 5.1 R13](MANUAL.md#choose-a-compiler). You’ll find the compiler at 
 make -j8 RELEASE=r13
 ```
 
-Or build all eleven releases.
+Or build all eleven Dreamcast releases, or the pre-5.0 [Saturn and CPS-3 targets](MANUAL.md#pre-50-profiles).
 
 ```sh
 make -j8 RELEASE=all
+make -j8 RELEASE=saturn
+make -j8 RELEASE=sf3
 ```
 
 Kodachi automatically fetches and verifies missing releases from [decomp.me](https://github.com/decompme/compilers). Requires Python 3.9+.

@@ -4,6 +4,9 @@
 #include "shcgen_memory.h"
 #include "shcgen_reg_choice.h"
 #include "shcgen_template_plan.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // COPY_VALUE copies an operand into n's value, sharing its label list. The
 // native build copies the whole operand, which a host's wider label pointer
@@ -282,9 +285,18 @@ short SHC_CDECL fold_address_add(shcgen_node *node, shcgen_node *left,
                 store_op = (signed char)grandparent->op;
                 if (store_op == SHCGEN_IL_ASSIGN &&
                     (grandparent->desc->selection_flags &
-                     SHCGEN_MAY_CLOBBER_R0) != 0) {
+                     SHCGEN_MAY_CLOBBER_R0) != 0
+#if defined(SHC_SF3)
+                    && !shcgen_store_index_late(grandparent)
+#endif
+                ) {
                     break;
                 }
+#if defined(SHC_SF3)
+                if (shcgen_store_rhs_index(grandparent)) {
+                    break;
+                }
+#endif
                 if (((STORE_OP >= SHCGEN_IL_PRI && STORE_OP <= SHCGEN_IL_POD) ||
                      (STORE_OP >= SHCGEN_IL_A_ADD &&
                       STORE_OP <= SHCGEN_IL_ASSIGN)) &&
@@ -325,6 +337,11 @@ short SHC_CDECL fold_address_add(shcgen_node *node, shcgen_node *left,
             (node->desc->eval_flags & SHCGEN_RIGHT_FIRST) != 0) {
             break;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcgen_mem_index_plain(left, right, left_class)) {
+            break;
+        }
+#endif
         if (left_class == SHCGEN_ADDR_REG) {
             reg = SHC_REG_R0;
             g_r0_used = 1;
@@ -372,6 +389,11 @@ short SHC_CDECL fold_address_add(shcgen_node *node, shcgen_node *left,
             (node->desc->eval_flags & SHCGEN_RIGHT_FIRST) != 0) {
             break;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcgen_mem_index_plain(left, right, right_class)) {
+            break;
+        }
+#endif
         if (right_class == SHCGEN_ADDR_REG) {
             reg = SHC_REG_R0;
             g_r0_used = 1;
@@ -422,6 +444,11 @@ short SHC_CDECL fold_address_add(shcgen_node *node, shcgen_node *left,
             (node->desc->eval_flags & SHCGEN_RIGHT_FIRST) != 0) {
             break;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcgen_mem_index_plain(left, right, SHCGEN_ADDR_MEMORY)) {
+            break;
+        }
+#endif
         reg = choose_general_register(result_reg_exclusion_mask(node) |
                                           ea_register_mask(left_ea) |
                                           SHCGEN_R0_MASK,

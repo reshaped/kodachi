@@ -6,6 +6,9 @@
 #include "shcpep_records.h"
 
 #include "shcpep_registers.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 char SHC_CDECL match_leading_records(shcpep_node *target_code,
                                      shcpep_psd *target_start,
@@ -182,6 +185,12 @@ void SHC_CDECL propagate_r0_constant_to_successors(shcpep_flow_block *origin,
     if (origin == 0 || cur == 0 || movi_rec == 0) {
         return;
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (shcpep_r0_forget() >= 2 ||
+        (shcpep_r0_forget() == 1 && shcpep_block_is_conditional(cur))) {
+        return;
+    }
+#endif
     if ((cur->flags & SHCPEP_FLOW_NO_FALLTHROUGH) == 0) {
         succ = cur->next;
     } else {
@@ -276,6 +285,13 @@ void SHC_CDECL propagate_r0_constant_to_successors(shcpep_flow_block *origin,
                     blocked = 1;
                     break;
                 }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                if (shcpep_r0_forget() == 1 &&
+                    shcpep_block_is_conditional(paths[index])) {
+                    blocked = 1;
+                    break;
+                }
+#endif
                 if ((paths[index]->visit_flags & R0_VISITED) ||
                     (paths[index]->visit_flags & R0_PRED_CLEANED)) {
                     continue;

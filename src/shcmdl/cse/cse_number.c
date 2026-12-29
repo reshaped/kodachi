@@ -2,6 +2,9 @@
 // into classes that span blocks.
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 int SHC_CDECL in_conditional_operator(il_node *node)
 {
@@ -34,6 +37,9 @@ void SHC_CDECL global_cse(void)
             g_leaf_table[cell->node->nleaf].lastnd = 0;
         }
     }
+#if defined(SHC_SF3)
+    shcmdl_castmul_begin();
+#endif
     for (block = g_f_chain->f_next; block != 0; block = block->f_next) {
         cse_global_block(block);
     }
@@ -261,9 +267,15 @@ il_node *SHC_CDECL cse_global_tree(il_node *node, bblock *block)
         g_op_class[(int)node->op] == OP_ORDERED ||
         g_op_class[(int)node->op] == OP_COMMUTATIVE ||
         g_op_class[(int)node->op] == OP_MEMORY) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (tree_has_temp_id(node) && shcmdl_temp_expr_skip(node)) {
+            return node;
+        }
+#else
         if (tree_has_temp_id(node)) {
             return node;
         }
+#endif
         node = cse_eliminate_node(node, block);
         for (blk = g_f_chain->f_next; blk != 0; blk = blk->f_next) {
             blk->flag &= ~(CSE_PATH_VISITED | CSE_EXPR_KILLED);

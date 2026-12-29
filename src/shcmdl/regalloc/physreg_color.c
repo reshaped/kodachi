@@ -1,6 +1,9 @@
 // Color the floating registers, load the constants that got a register, and
 // write each register's number into the tree.
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 int SHC_CDECL parameter_register_index_sh4(il_node *node)
 {
@@ -473,7 +476,8 @@ void SHC_CDECL materialize_constant_lreg(int lreg_idx, int lregno)
     il_node *asgn;
     il_node *src_nd;
     il_node *amp;
-#if SHC_VC4 && (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 || SHC_RELEASE == 5032)
+#if SHC_VC4 &&                                                                 \
+    (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 || SHC_RELEASE == 5032)
     node_list *nl;
     il_node *stmt_nd;
     int pos;
@@ -632,10 +636,17 @@ void SHC_CDECL materialize_constant_lreg(int lreg_idx, int lregno)
     for (use = lr->chain.data->uses; use != 0; use = use->next) {
         for (ref = use->node; ref != 0; ref = ref->refchn) {
             if (ref->op == IL_CONST) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                if (shcmdl_argconst_fit(2, ref->parent, operand_index(ref),
+                                        ref->val, use) != 0) {
+                    continue;
+                }
+#else
                 if (is_immediate_operand(ref->parent, operand_index(ref),
                                          ref->val) != 0) {
                     continue;
                 }
+#endif
                 if (IS_SHIFT_COUNT(ref)) {
                     continue;
                 }
@@ -726,11 +737,19 @@ void SHC_CDECL write_lreg_numbers(void)
                     // an immediate operand, a shift count, or a value stored
                     // to a bit field.
                     if (ref->op == IL_CONST) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                        if (shcmdl_argconst_fit(2, ref->parent,
+                                                operand_index(ref), ref->val,
+                                                use) != 0) {
+                            continue;
+                        }
+#else
                         if (is_immediate_operand(ref->parent,
                                                  operand_index(ref),
                                                  ref->val) != 0) {
                             continue;
                         }
+#endif
                         if (IS_SHIFT_COUNT(ref)) {
                             continue;
                         }
@@ -772,7 +791,11 @@ void SHC_CDECL write_lreg_numbers(void)
                             if (operand_index(ref) == 2) {
                                 continue;
                             }
-                            if (g_lreg_table[i]->chain.data->uses->next == 0) {
+                            if (g_lreg_table[i]->chain.data->uses->next == 0
+#if defined(SHC_SF3)
+                                && !shcmdl_param_home()
+#endif
+                            ) {
                                 ref->parent->child->next->lreg = (short)next_no;
                                 g_lreg_table[i]->pregno =
                                     (short)parameter_register_index(ref);

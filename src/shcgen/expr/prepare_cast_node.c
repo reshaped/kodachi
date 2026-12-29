@@ -9,6 +9,9 @@
 #include "shcgen_select.h"
 #include "shcgen_template_plan.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // n->type as a signed char, which the originals load with MOVSX.
 #define SIGNED_TYPE(n) (*(signed char *)&(n)->type)
@@ -16,8 +19,8 @@
 // Whether t, the type of the MUL's other operand, is unsigned, as 1 or 0. VC4.1
 // builds the originals of R26, R28, R01 and R03 only with the answer in a
 // local, and R10's and R32's only without one.
-#if SHC_VC4 && (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 ||                  \
-                SHC_RELEASE == 5032)
+#if SHC_VC4 &&                                                                 \
+    (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 || SHC_RELEASE == 5032)
 #define OTHER_UNSIGNED(t) SHCGEN_UNSIGNED_OPERAND(t)
 #else
 #define OTHER_UNSIGNED(t) (other_unsigned = SHCGEN_UNSIGNED_OPERAND(t))
@@ -108,8 +111,12 @@ void SHC_CDECL prepare_cast_node(shcgen_node *node)
               (!SHCGEN_UNSIGNED_OPERAND(child->type) &&
                !((other_type & SHCGEN_TY_BASE_MASK) == SHCGEN_TY_SHORT &&
                  SHCGEN_UNSIGNED_OPERAND(other_type))))) ||
-            is_16bit_multiplier_constant(
-                other, SHCGEN_UNSIGNED_OPERAND(child->type)) != 0) {
+            (
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                (shcgen_mul_l() & 4) == 0 &&
+#endif
+                is_16bit_multiplier_constant(
+                    other, SHCGEN_UNSIGNED_OPERAND(child->type)) != 0)) {
             keep_narrow = 1;
             node->type = child->type;
         }

@@ -5,23 +5,36 @@ programs := shc shcprm shctil shcfrt shcmdl shcgen shcpep shcasm
 ifneq ($(RELEASE),r10)
 programs += shcprep
 endif
-ifneq ($(filter r10 r26 r31 r32 r03,$(RELEASE)),)
+ifneq ($(filter r10 r26 r31 r32 r03 saturn sf3,$(RELEASE)),)
 programs += asmsh lnk cnvs
 endif
 
-# R31, R32 and R03 ship R10's assembler and linker. All five share a converter.
+# R31, R32, R03 and Saturn ship R10's assembler and linker. R26 and SF3 ship R26's.
+ifeq ($(RELEASE),saturn)
+release := -DSHC_R26 -DSHC_SATURN
+else ifeq ($(RELEASE),sf3)
+release := -DSHC_R26 -DSHC_SF3
+else
 release := -DSHC_R$(patsubst r%,%,$(RELEASE))
-ifneq ($(RELEASE),r26)
+endif
+ifeq ($(filter r26 sf3,$(RELEASE)),)
 flags_asmsh := -DSHC_R10
 flags_lnk := -DSHC_R10
 endif
 flags_cnvs := -DSHC_R26
 
-# The rNN directories hold sources added or removed between releases.
+# The rNN, v4, saturn and sf3 directories hold release- or target-specific sources.
 dirs := $(addprefix src/,$(programs))
-specific := $(wildcard $(addsuffix /r[0-9][0-9]/*.c,$(dirs)))
+specific := $(wildcard $(addsuffix /r[0-9][0-9]/*.c,$(dirs)) \
+                       $(addsuffix /v4/*.c,$(dirs)) \
+                       $(addsuffix /saturn/*.c,$(dirs)) \
+                       $(addsuffix /sf3/*.c,$(dirs)))
 sources := $(filter-out $(specific),$(wildcard $(addsuffix /*/*.c,$(dirs))))
-ifneq ($(filter r10 r31 r32 r03,$(RELEASE)),)
+ifneq ($(filter saturn sf3,$(RELEASE)),)
+sources += $(wildcard $(addsuffix /v4/*.c,$(dirs)))
+sources += $(wildcard $(addsuffix /$(RELEASE)/*.c,$(dirs)))
+endif
+ifneq ($(filter r10 r31 r32 r03 saturn,$(RELEASE)),)
 sources += $(wildcard src/lnk/r10/*.c)
 endif
 # R10's SHCTIL and SHCASM omit the C++ demangler.
@@ -30,10 +43,10 @@ sources := $(filter-out src/shctil/demangle/% src/shcasm/platform/demangle_%.c,$
 sources += src/shcgen/r10/fmov_parts.c $(wildcard src/shcasm/r10/*.c)
 endif
 # R31 already has the stages and record formats in r32/.
-ifneq ($(filter-out r10 r26 r28,$(RELEASE)),)
+ifneq ($(filter-out r10 r26 r28 saturn sf3,$(RELEASE)),)
 sources += $(wildcard $(addsuffix /r32/*.c,$(dirs)))
 endif
-ifneq ($(filter-out r26 r28,$(RELEASE)),)
+ifneq ($(filter-out r26 r28 saturn sf3,$(RELEASE)),)
 sources += src/shcfrt/r10/bigint_sub.c src/shcpep/r10/fold_conditional_skip.c
 endif
 # R01 shares SHCPREP and SHCMDL sources with R03 but keeps R32's

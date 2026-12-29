@@ -4,6 +4,9 @@
 #include "shcgen_io.h"
 #include "shcgen_statement.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL generate_for_statement(shcgen_node *stmt)
 {
@@ -28,7 +31,11 @@ void SHC_CDECL generate_for_statement(shcgen_node *stmt)
     init = stmt->child;
     SHCGEN_CUT_TO_LEAF(init, SHCGEN_IL_CONST, child);
     cond_label = make_new_label_number();
+#if defined(SHC_SF3)
+    SHCGEN_EMIT_STATEMENT_JUMP_BIT(cond_label, 8);
+#else
     SHCGEN_EMIT_STATEMENT_JUMP(cond_label);
+#endif
     body_label = make_new_label_number();
     fill_label_record(&g_psd_scratch, SHC_OP_LABEL, body_label,
                       (short)g_sptravel);
@@ -49,7 +56,13 @@ void SHC_CDECL generate_for_statement(shcgen_node *stmt)
         report_stage_message(SHCGEN_MSG_READ_FAILED, stmt->filn,
                              (unsigned int)stmt->line, stmt->listno, 0);
     }
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_ENTER();
+#endif
     generate_statement(child);
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_LEAVE();
+#endif
     body = SHCGEN_SECOND_CHILD(stmt);
     SHCGEN_CUT_TO_LEAF(body, SHCGEN_IL_NULL, child);
     if (g_continue_label != 0) {
@@ -86,7 +99,11 @@ void SHC_CDECL generate_for_statement(shcgen_node *stmt)
     if (cond->op != SHCGEN_IL_NULL) {
         generate_statement_expression(cond, body_label, 0);
     } else {
+#if defined(SHC_SF3)
+        SHCGEN_EMIT_STATEMENT_JUMP_BIT(body_label, 16);
+#else
         SHCGEN_EMIT_STATEMENT_JUMP(body_label);
+#endif
     }
     if (g_break_label != 0) {
         fill_label_record(&g_psd_scratch, SHC_OP_LABEL, g_break_label,

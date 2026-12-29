@@ -1,6 +1,9 @@
 // The register cache's two writers.
 #include "shcgen_addr.h"
 #include "shcgen_cache.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL record_variable_in_register(shcgen_node *node, short reg)
 {
@@ -58,12 +61,23 @@ void SHC_CDECL record_variable_in_register(shcgen_node *node, short reg)
     if (can_record == 1 &&
         (is_r0_candidate == 1 ||
          (node->desc->value.type & SHC_EA_MODE_MASK) != SHC_EA_REG)) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (SHCGEN_EVICT_BEFORE_INVALIDATE(1)) {
+            evict_oldest_register_content(contents);
+        }
+#endif
         if (is_fpr) {
             invalidate_register_contents(1U << (reg + SHC_REG_FR0));
         } else {
             invalidate_register_contents(1U << reg);
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (!SHCGEN_EVICT_BEFORE_INVALIDATE(1)) {
+            evict_oldest_register_content(contents);
+        }
+#else
         evict_oldest_register_content(contents);
+#endif
         slot = &contents[reg];
         slot->value = (int)node->symx;
         slot->u.lreg = abs_lreg;
@@ -123,12 +137,23 @@ void SHC_CDECL record_constant_in_register(shcgen_ea *value, short reg,
         slot->stamp == g_stmt_serial) {
         return;
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (SHCGEN_EVICT_BEFORE_INVALIDATE(2)) {
+        evict_oldest_register_content(contents);
+    }
+#endif
     if (is_fpr) {
         invalidate_register_contents(1U << (reg + SHC_REG_FR0));
     } else {
         invalidate_register_contents(1U << reg);
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (!SHCGEN_EVICT_BEFORE_INVALIDATE(2)) {
+        evict_oldest_register_content(contents);
+    }
+#else
     evict_oldest_register_content(contents);
+#endif
     slot->value = value->disp;
     // A list whose first label is zero is a plain displacement, whatever
     // follows. The slot keeps no list for it.

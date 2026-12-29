@@ -103,6 +103,10 @@ def run(linker: Path, script: str) -> tuple[int, str, dict[str, bytes]]:
                              relocation(4, SECTION_ADDRESS, b"\0\1", CONSTANT, pack(">I", 4), ADD,
                                         CONSTANT, pack(">I", 2), ADD)]),
             ("D", pack("<II", 0x89abcdef, 0x12345678), []), ("R", b"", [])], [], [(0, 0, "_start"), (1, 4, "_rom")]),
+        "many.obj": module("many", [
+            *(("S" + str(i), pack("<I", 0x100 + i), []) for i in range(7)),
+            ("D", pack("<I", 0x55aa55aa), []),
+        ], [], [(0, 0, "_s0")]),
     }
     with tempfile.TemporaryDirectory(prefix="lnk-cli-") as temp:
         cwd = Path(temp)
@@ -142,7 +146,7 @@ def check(build: Path) -> None:
     linker = build / "lnk"
     messages = catalog(build, "lnk")
     text = labels(build, "lnk")
-    version = "6.0" if build.name == "r26" else "6.0A"
+    version = "6.0" if build.name in ("r26", "sf3") else "6.0A"
     assert text["LIST_VERSION"].endswith(version)
 
     # Both outputs hold the same memory, with each module's import resolved. The entry is main's.
@@ -166,6 +170,14 @@ def check(build: Path) -> None:
     script = "input rom.obj\noutput linked.abs\nform a\nstart P(8c010000),D(8c020000),R(8c030000)\nrom (D,R)\n"
     assert memory(link(linker, script + "entry _start\n")["linked.abs"]) == {
         0x8c010000: pack("<II", 0x8c030004, 0x8c030006), 0x8c020000: pack("<II", 0x89abcdef, 0x12345678)}
+
+    # Growing past the first eight output-section slots preserves the eighth section across ROM's ninth slot.
+    starts = ",".join(f"S{i}({0x8c010000 + i * 0x100:08x})" for i in range(7))
+    many_script = (f"rom (D,R)\nstart {starts},D(8c020000),R(8c030000)\n"
+                   "input many.obj\noutput linked.abs\nform a\n")
+    expected_many = {0x8c010000 + i * 0x100: pack("<I", 0x100 + i) for i in range(7)}
+    expected_many[0x8c020000] = pack("<I", 0x55aa55aa)
+    assert memory(link(linker, many_script)["linked.abs"]) == expected_many
 
     # EXCHANGE takes the module from another file. A module that INPUT finds twice keeps its first file.
     patched = {**LINKED, 0x8c020000: pack("<II", 0x89abcdef, 0x8c010000)}

@@ -8,6 +8,9 @@
 #include "shcpep_records.h"
 #include "shcpep_registers.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #if SHC_RELEASE == 5010
 #define EXPANDS(rec)                                                           \
@@ -126,6 +129,11 @@ void SHC_CDECL fill_cond_branch_slot_from_target(shcpep_node *block,
     if (!compute_record_register_masks(candidate)) {
         disjoint = delay_slot_masks_disjoint();
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (shcpep_slot_no_stack() != 0 && shcpep_slot_is_frame_access(candidate)) {
+        disjoint = 0;
+    }
+#endif
     if (disjoint == 1) {
         // The branch is clear. Keep the candidate in the branch masks
         // while each record it would cross takes the common pair.

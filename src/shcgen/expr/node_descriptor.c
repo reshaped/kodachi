@@ -24,6 +24,9 @@ static const char s_builtin_prefix[] = "_builtin_";
 #include "shcgen_reg_choice.h"
 #include "shcgen_statement.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // ID n's entry in g_symbol_table. VC6 builds R04 to R13 only with the index
 // computed at each use: from symbol_index, R04 has 2512 bytes for 2564. VC4.1
@@ -577,7 +580,13 @@ void SHC_CDECL release_node_registers(shcgen_node *node)
     for (prev = node->child; prev != 0; prev = prev->next) {
         node->desc->temp_regs |= prev->desc->temp_regs;
     }
+#if defined(SHC_SF3)
+    if (!shcgen_last_keep()) {
+        g_last_chosen_reg = -1;
+    }
+#else
     g_last_chosen_reg = -1;
+#endif
     g_avoid_reg_mask = 0;
     // freed_mask is a short, so freeing R15 sign-extends it: the cache then
     // forgets FR0..FR3 as well.

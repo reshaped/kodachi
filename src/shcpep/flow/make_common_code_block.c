@@ -7,6 +7,9 @@
 #include "shcpep_literals.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define ROOM_AFTER_LABEL (SHCPEP_NODE_CAPACITY - 1)
 
@@ -92,6 +95,9 @@ shcpep_node *SHC_CDECL make_common_code_block(shcpep_node *block_a,
     }
     head = node;
     node->labno = make_new_label_number();
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    shcpep_xj_label_mark(node->labno);
+#endif
     if (node->labno == 0) {
         report_fatal_message(0, 0, SHCPEP_MSG_NO_LABEL_NUMBER);
     }

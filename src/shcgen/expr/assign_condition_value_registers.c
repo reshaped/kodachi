@@ -7,6 +7,9 @@
 #include "shcgen_r0.h"
 #include "shcgen_reg_choice.h"
 #include "shcgen_template_plan.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Make bits, a register's, temporaries of node in temps and used in used.
 // reg_mask keeps them, for the next choice to leave out.
@@ -224,7 +227,13 @@ void SHC_CDECL assign_condition_value_registers(shcgen_node *node)
             prefer_r0 = (short)(operand_access_needs_r0(
                                     value_ea, (signed char)node->type) != 0);
             reg = (signed char)choose_general_register(
-                result_reg_exclusion_mask(node), prefer_r0, 0);
+                result_reg_exclusion_mask(node), prefer_r0,
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                (signed char)(shcgen_tst_r0() != 0)
+#else
+                0
+#endif
+            );
             if (reg == -1) {
                 reg = (signed char)choose_general_register(
                     ea_register_mask(value_ea), prefer_r0, 0);

@@ -1,6 +1,7 @@
 """Run a single release, from individual C routines through complete pipelines."""
 
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ from shcprm import cli as shcprm
 
 
 def check(build: Path) -> None:
-    release = build.name[1:]
+    release = "26" if build.name in ("saturn", "sf3") else build.name[1:]
     if release in ("26", "28", "31", "32"):
         shc.check(build)
         shcprm.check(build)
@@ -42,7 +43,10 @@ def check(build: Path) -> None:
 
 
 if __name__ == "__main__":
+    target = Path(sys.argv[1]).resolve()
+    if target.name in ("saturn", "sf3"):
+        os.environ["SHC_PROFILE"] = "r26"
     for executable in sys.argv[2:]:
         with tempfile.TemporaryDirectory() as work:
             subprocess.run([Path(executable).resolve()], cwd=work, check=True, timeout=60)
-    check(Path(sys.argv[1]).resolve())
+    check(target)

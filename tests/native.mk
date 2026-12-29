@@ -7,10 +7,10 @@ endif
 ifneq ($(filter r31 r32,$(RELEASE)),)
 units += shc/r32_stages
 endif
-ifneq ($(filter r26 r31 r32 r03 r08,$(RELEASE)),)
+ifneq ($(filter r26 r31 r32 r03 r08 saturn sf3,$(RELEASE)),)
 units += shctil/response_argv
 endif
-ifneq ($(filter r26 r28 r31 r32 r03 r08,$(RELEASE)),)
+ifneq ($(filter r26 r28 r31 r32 r03 r08 saturn sf3,$(RELEASE)),)
 units += shctil/demangle
 endif
 ifneq ($(filter r31 r32 r03,$(RELEASE)),)

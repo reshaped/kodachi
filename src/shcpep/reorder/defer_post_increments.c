@@ -1,6 +1,9 @@
 // Select the register or memory form of a marked post-update.
 #include "shcpep_literals.h"
 #include "shcpep_moves.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 void SHC_CDECL defer_post_increments(shcpep_node *first)
 {
@@ -40,6 +43,9 @@ void SHC_CDECL defer_post_increments(shcpep_node *first)
             if ((SHC_EA_MODE(copy->u1.ea1) == SHC_EA_INDIRECT ||
                  (SHC_EA_MODE(copy->u1.ea1) >= SHC_EA_DISP &&
                   SHC_EA_MODE(copy->u1.ea1) <= SHC_EA_GBR_INDEXED)) &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                !SHCPEP_KEEP_MEMORY_POST_INC() &&
+#endif
                 defer_memory_post_increment(node, copy, index)) {
                 continue;
             }

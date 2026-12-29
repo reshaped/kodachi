@@ -7,6 +7,9 @@
 #include "shcmdl_driver.h"
 #include "shcmdl_opt.h"
 #include "shcmdl_tree.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 il_node *SHC_CDECL simplify_identical_operands(il_node *node)
 {
@@ -266,8 +269,12 @@ il_node *SHC_CDECL simplify_bitand_bitor(il_node *node)
                 rhs = rhs->child;
             }
             is_short_mask = is_const_value(rhs, 0xffff, (char)node->type);
-            if (is_short_mask != 0 ||
-                is_const_value(rhs, 0xff, (char)node->type) != 0) {
+            if ((is_short_mask != 0 ||
+                 is_const_value(rhs, 0xff, (char)node->type) != 0)
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                && shcmdl_mask_to_cast(node, rhs, 1) != 0
+#endif
+            ) {
                 // x & 0xffff becomes (T)(unsigned short)x, and x & 0xff
                 // becomes (T)(unsigned char)x. The inner cast clears the high
                 // bits, and the outer one restores T, the AND's type.
@@ -277,6 +284,11 @@ il_node *SHC_CDECL simplify_bitand_bitor(il_node *node)
                 res = make_node(IL_CAST, (char)node->type, res, 0, 0);
                 replace_and_free_node(node, res);
             }
+#if defined(SHC_SF3)
+            else {
+                res = shcmdl_mask_drop_cast(node);
+            }
+#endif
         }
     }
     return res;

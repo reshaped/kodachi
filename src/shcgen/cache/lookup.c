@@ -1,6 +1,9 @@
 #include "shcgen_addr.h"
 #include "shcgen_cache.h"
 #include "shcgen_reg_file.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 short SHC_CDECL reuse_register_holding_constant(shcgen_ea *value,
                                                 unsigned char type)
@@ -59,6 +62,11 @@ short SHC_CDECL reuse_register_holding_variable(shcgen_node *node)
         contents = g_gpr_contents;
         is_fpr = 0;
     }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (shcgen_reload_last_use(node)) {
+        return -1;
+    }
+#endif
     abs_lreg = (short)SHCGEN_ABS_INDEX((int)node->lreg);
     // When node->lreg is 0, so is abs_lreg. One search would do, but the
     // originals make both. With the second alone, VC4.1's function has 277

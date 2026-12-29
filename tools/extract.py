@@ -176,20 +176,53 @@ def install(directory, build):
     inventory.replace(stamp)
 
 
+PROFILES = ('saturn', 'sf3')
+R10_TOOLS = ('asmsh.exe', 'lnk.exe')
+
+
+def profile_originals(root, versions):
+    """Pair R26's compiler stages and converter with R10's assembler and linker."""
+    v26_version, v26_expected = versions['r26']
+    compiler_expected = {k: v for k, v in v26_expected.items() if k not in R10_TOOLS}
+    compiler_files = originals(root, v26_version, compiler_expected)
+
+    base = root or ROOT / 'orig'
+    tool_release = 'r10'
+    if base.is_dir():
+        for candidate in ('r10', 'r31', 'r32', 'r03'):
+            ver = versions[candidate][0]
+            if (base / ver).is_dir() or (base / f'shc-{ver}.tar.gz').exists():
+                tool_release = candidate
+                break
+    tool_version, tool_all = versions[tool_release]
+    tool_expected = {k: tool_all[k] for k in R10_TOOLS}
+    tool_files = originals(root, tool_version, tool_expected)
+    return compiler_files, tool_files
+
+
 def main():
     versions = releases()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('release', choices=versions)
+    parser.add_argument('release', choices=[*versions, *PROFILES])
     parser.add_argument('originals', nargs='?', type=Path, help='local SHC archive or directory instead of downloading')
     parser.add_argument('build', type=Path, help='output directory for this release')
     args = parser.parse_args()
-    version, expected = versions[args.release]
     try:
-        files = originals(args.originals, version, expected)
-        args.build.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=args.build) as tmp:
-            generate(args.release, files, Path(tmp))
-            install(Path(tmp), args.build)
+        if args.release == 'saturn':
+            compiler_files, tool_files = profile_originals(args.originals, versions)
+            args.build.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=args.build) as tmp:
+                generate('r26', compiler_files, Path(tmp))
+                generate('r10', tool_files, Path(tmp))
+                install(Path(tmp), args.build)
+        else:
+            base_rel = 'r26' if args.release == 'sf3' else args.release
+            version, expected = versions[base_rel]
+            files = originals(args.originals, version, expected)
+            args.build.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=args.build) as tmp:
+                generate(base_rel, files, Path(tmp))
+                install(Path(tmp), args.build)
     except (OSError, ValueError, tarfile.TarError, EOFError) as error:
         raise SystemExit(f'kodachi: {error}') from error
 

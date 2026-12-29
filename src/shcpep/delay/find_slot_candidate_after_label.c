@@ -3,6 +3,9 @@
 #include "shcpep_literals.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 shcpep_psd *SHC_CDECL find_slot_candidate_after_label(shcpep_node *block,
                                                       shcpep_psd *label)
@@ -56,7 +59,11 @@ shcpep_psd *SHC_CDECL find_slot_candidate_after_label(shcpep_node *block,
                 // the second test the function is five bytes shorter under
                 // VC4.1 and four under VC6.
                 if (rec->op == SHC_OP_MOVI && rec->u1.ea1->labels == 0 &&
-                    find_next_psd_record(block, rec) == 0) {
+                    find_next_psd_record(block, rec) == 0
+#if defined(SHC_SF3)
+                    && !shcpep_terminal_literal_exit(block, rec)
+#endif
+                ) {
                     break;
                 }
             }

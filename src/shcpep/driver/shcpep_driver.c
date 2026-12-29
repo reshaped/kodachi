@@ -16,6 +16,9 @@
 #include "shcpep_reorder.h"
 #include "shcpep_request.h"
 #include "shcpep_tail.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define SHCPEP_MSG_BAD_REQUEST 4700
 
@@ -103,6 +106,9 @@ void SHC_CDECL optimize_current_node_list(void)
 {
     shcpep_node *block;
 
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    shcpep_function_reset();
+#endif
     g_func_end_flag = 0;
     g_current_node_list = 0;
     g_switch_clean_cursor = 0;
@@ -129,6 +135,9 @@ void SHC_CDECL optimize_current_node_list(void)
     }
 
     if ((g_stage_flags & SHCPEP_SKIP_BLOCK_PASSES) == 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        shcpep_load_scan(g_current_node_list);
+#endif
         rewrite_branch_targets_for_node_list();
         clean_records_and_merge_common_code();
         expand_tail_calls_into_epilogue_jumps();

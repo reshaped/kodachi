@@ -16,6 +16,9 @@
 #include "shcpep_literals.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define SLOT_BRANCH(op)                                                        \
     (((op) >= SHC_OP_EXIT && (op) <= SHC_OP_JUMPF) || (op) == SHC_OP_RTE ||    \
@@ -427,6 +430,15 @@ char SHC_CDECL select_delay_slot_record(shcpep_node *block,
         }
         accumulate_special_register_masks(candidate);
         disjoint = delay_slot_masks_disjoint();
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (disjoint == 1 && shcpep_slot_no_stack() != 0 &&
+            shcpep_slot_is_frame_access(candidate)) {
+            if (shcpep_slot_no_stack() == 2) {
+                return 0;
+            }
+            disjoint = 0;
+        }
+#endif
         if (disjoint == 1 && candidate->op != SHC_OP_PREF
 #if SHC_RELEASE >= 5026
             && candidate->op != SHC_OP_EXTLD && candidate->op != SHC_OP_EXTST

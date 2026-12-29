@@ -7,6 +7,9 @@
 #include "shcpep_records.h"
 
 #include "shcpep_registers.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 void SHC_CDECL remove_target_prefix_executed_by_preds(shcpep_flow_block *block)
 {
@@ -76,7 +79,11 @@ void SHC_CDECL remove_target_prefix_executed_by_preds(shcpep_flow_block *block)
             // If pred alone enters block, try again with the shorter
             // block after deleting the match.
             if (match == SHCPEP_PREFIX_MATCHED && edge == block->preds &&
-                edge->next == 0 && block->prev != 0 &&
+                edge->next == 0 &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                !shcpep_keep_target_head(pred, start) &&
+#endif
+                block->prev != 0 &&
                 ((block->prev->flags & SHCPEP_FLOW_NO_FALLTHROUGH) != 0 ||
                  block->prev == pred) &&
                 delete_matched_target_prefix(code, pred_code, ends)) {
@@ -90,6 +97,9 @@ void SHC_CDECL remove_target_prefix_executed_by_preds(shcpep_flow_block *block)
                 continue;
             }
             if (match == SHCPEP_PREFIX_TO_BRANCH &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                (shcpep_no_thread() & 4) == 0 &&
+#endif
                 retarget_block_branch(pred, ends[1], code->target_labno,
                                       block->target)) {
                 next = edge->next;
@@ -103,7 +113,11 @@ void SHC_CDECL remove_target_prefix_executed_by_preds(shcpep_flow_block *block)
 
         // A longer match needs an unbroken fall-through into pred
         // and out of block.
-        if (pred->preds == 0 && (before = pred->prev) != 0 &&
+        if (
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            (shcpep_no_thread() & 4) == 0 &&
+#endif
+            pred->preds == 0 && (before = pred->prev) != 0 &&
             (before->flags & SHCPEP_FLOW_NO_FALLTHROUGH) == 0 &&
             (block->flags & SHCPEP_FLOW_NO_FALLTHROUGH) == 0 && second != 0) {
             shcpep_flow_block *earlier;

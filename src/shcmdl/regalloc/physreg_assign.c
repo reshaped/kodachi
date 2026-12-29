@@ -2,6 +2,9 @@
 // argument register.
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 void SHC_CDECL add_memory_lregs(int mem_id)
 {
@@ -145,6 +148,9 @@ int SHC_CDECL lreg_conflicts_with_call(lreg *lr)
     il_node *ref;
     int in_slot;
 #endif
+#if defined(SHC_SF3)
+    il_node *arg_node;
+#endif
 
     // Each test sets has_conflict and the walk goes on, as in the originals.
     // A call rules lr out only after its last argument.
@@ -167,8 +173,16 @@ int SHC_CDECL lreg_conflicts_with_call(lreg *lr)
                     }
                 }
                 found_in_call = 0;
+#if defined(SHC_SF3)
+                for (arg = call->node->child->next->child; arg->op != IL_E_ARG;
+                     arg = arg_node->next) {
+                    arg_node = arg;
+                    arg = shcmdl_arg_as_variable(arg);
+#else
                 for (arg = call->node->child->next->child; arg->op != IL_E_ARG;
                      arg = arg->next) {
+#define arg_node arg
+#endif
                     // web equals lr here. The originals keep it apart: reading
                     // lr instead, VC4.1 has 930 bytes for R26's 938 and VC6
                     // 970 for 966.
@@ -179,7 +193,7 @@ int SHC_CDECL lreg_conflicts_with_call(lreg *lr)
                         if (arg->symx > 0 &&
                             (g_symtab[arg->symx].sclass == SYM_PARAM ||
                              g_symtab[arg->symx].sclass == SYM_REG_PARAM)) {
-                            out_slot = argument_register_index(arg);
+                            out_slot = argument_register_index(arg_node);
                             in_slot = parameter_register_index(arg);
                             // VC4.1 builds R10's and R26's compare, and VC4.0
                             // R28's, only with in_slot first, and VC6 builds
@@ -249,12 +263,12 @@ int SHC_CDECL lreg_conflicts_with_call(lreg *lr)
                             }
                         } else {
                             if (seen_call != 0) {
-                                if (argument_register_index(arg) !=
+                                if (argument_register_index(arg_node) !=
                                     first_slot) {
                                     has_conflict = 1;
                                 }
                             } else {
-                                first_slot = argument_register_index(arg);
+                                first_slot = argument_register_index(arg_node);
                             }
                         }
                         if ((arg->flag & IL_LAST_USE) == 0) {
@@ -267,6 +281,9 @@ int SHC_CDECL lreg_conflicts_with_call(lreg *lr)
                         }
                     }
                 }
+#if !defined(SHC_SF3)
+#undef arg_node
+#endif
                 if (has_conflict != 0 || found_in_call == 0) {
                     return 1;
                 }

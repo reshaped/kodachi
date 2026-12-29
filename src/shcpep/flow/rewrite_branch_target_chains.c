@@ -5,6 +5,9 @@
 #include "shcpep_literals.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 void SHC_CDECL rewrite_branch_target_chains(shcpep_psd *rec)
 {
@@ -304,6 +307,12 @@ void SHC_CDECL rewrite_branch_target_chains(shcpep_psd *rec)
                     label = 0;
                     g_current_symbol =
                         find_label_symbol_of_label_only_block(before);
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    if (g_current_symbol != 0 &&
+                        SHCPEP_SWEND_KEPT(g_current_symbol->labno)) {
+                        break;
+                    }
+#endif
                     if (g_current_symbol != 0) {
                         g_current_symbol->alias_labno = active->target_labno;
                         label = g_current_symbol->def_record;

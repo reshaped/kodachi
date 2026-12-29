@@ -1,6 +1,9 @@
 // The passes that change a loop's shape: the countdown to zero, the inversion
 // into a do loop under an if, and the lowering to a do loop.
 #include "shcmdl_loop.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // The order in which rewrite_loop_count_down subtracts the test's bound and
 // the counter's start. A rising test, < or <=, takes LIMIT_MINUS_START. A
@@ -67,9 +70,15 @@ void SHC_CDECL invert_loops_to_guarded_do(loop_rec *loop)
     }
     if (loop->child != 0) {
         invert_loops_to_guarded_do(loop->child);
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (!shcmdl_loop_speed(g_cmn_info->speed != 0, 1)) {
+            return;
+        }
+#else
         if (g_cmn_info->speed == 0) {
             return;
         }
+#endif
     }
     if ((loop->repet != 0 || (loop->flag & LOOP_NE_STEP_REMAINDER) != 0) &&
         (loop->flag & LOOP_INIT_BEFORE_PARENT) == 0) {
@@ -135,6 +144,26 @@ void SHC_CDECL invert_loops_to_guarded_do(loop_rec *loop)
                     invert_loop_to_guarded_do(loop);
                     return;
                 }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                if (shcmdl_loop_speed(g_cmn_info->speed != 0, 8)) {
+                    invert_loop_to_guarded_do(loop);
+                }
+                return;
+            }
+            if (shcmdl_loop_speed(g_cmn_info->speed != 0, 16)) {
+                invert_loop_to_guarded_do(loop);
+            }
+            return;
+        }
+        if (shcmdl_loop_speed(g_cmn_info->speed != 0, 4)) {
+            invert_loop_to_guarded_do(loop);
+        }
+        return;
+    }
+    if (shcmdl_loop_speed(g_cmn_info->speed != 0, 2)) {
+        invert_loop_to_guarded_do(loop);
+    }
+#else
                 if (g_cmn_info->speed != 0) {
                     invert_loop_to_guarded_do(loop);
                 }
@@ -153,6 +182,7 @@ void SHC_CDECL invert_loops_to_guarded_do(loop_rec *loop)
     if (g_cmn_info->speed != 0) {
         invert_loop_to_guarded_do(loop);
     }
+#endif
 }
 
 char SHC_CDECL condition_defs_prevent_inversion(loop_rec *loop, il_node *node)

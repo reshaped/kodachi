@@ -5,6 +5,9 @@
 #include "shcgen_io.h"
 #include "shcgen_statement.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL generate_if_statement(shcgen_node *stmt)
 {
@@ -54,7 +57,11 @@ void SHC_CDECL generate_if_statement(shcgen_node *stmt)
         emit_psd_record(&g_psd_scratch, 0);
     } else {
         end_label = make_new_label_number();
+#if defined(SHC_SF3)
+        SHCGEN_EMIT_STATEMENT_JUMP_BIT(end_label, 32);
+#else
         SHCGEN_EMIT_STATEMENT_JUMP(end_label);
+#endif
         fill_label_record(&g_psd_scratch, SHC_OP_LABEL, false_label,
                           (short)g_sptravel);
         emit_psd_record(&g_psd_scratch, 0);
@@ -105,7 +112,13 @@ void SHC_CDECL generate_do_statement(shcgen_node *stmt)
         report_stage_message(SHCGEN_MSG_READ_FAILED, stmt->filn, stmt->line,
                              stmt->listno, 0);
     }
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_ENTER();
+#endif
     generate_statement(body);
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_LEAVE();
+#endif
 
     body = stmt->child;
     SHCGEN_CUT_TO_LEAF(body, SHCGEN_IL_CONST, cond);
@@ -155,7 +168,11 @@ void SHC_CDECL generate_while_statement(shcgen_node *stmt)
                              stmt->listno, 0);
     }
     cond_label = make_new_label_number();
+#if defined(SHC_SF3)
+    SHCGEN_EMIT_STATEMENT_JUMP_BIT(cond_label, 64);
+#else
     SHCGEN_EMIT_STATEMENT_JUMP(cond_label);
+#endif
 
     saved_break_label = g_break_label;
     saved_continue_label = g_continue_label;
@@ -169,7 +186,13 @@ void SHC_CDECL generate_while_statement(shcgen_node *stmt)
     if (SHCGEN_TRACK_PR(g_request)) {
         g_fpscr_pr = SHCGEN_FPSCR_PR_UNKNOWN;
     }
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_ENTER();
+#endif
     generate_statement(body);
+#if defined(SHC_SF3)
+    SHCGEN_LOOP_BODY_LEAVE();
+#endif
 
     body = stmt->child;
     SHCGEN_CUT_TO_LEAF(body, SHCGEN_IL_NULL, cond);

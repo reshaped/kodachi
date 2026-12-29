@@ -1,5 +1,8 @@
 // The pattern rules for comparisons, logic and casts, with their helpers.
 #include "shcmdl_opt.h"
+#if defined(SHC_SATURN)
+#include "shcmdl_v4_rules.h"
+#endif
 
 il_node *SHC_CDECL simplify_negate(il_node *node)
 {
@@ -207,7 +210,11 @@ il_node *SHC_CDECL simplify_logical_and_or(il_node *node)
             res->listno = listno;
             replace_and_free_node(node, res);
         }
-    } else if (node->op == IL_OR) {
+    } else if (node->op == IL_OR
+#if defined(SHC_SATURN)
+               && !shcmdl_or_tests()
+#endif
+    ) {
         res = merge_or_of_bit_tests(node);
         res->filn = filn;
         res->line = line;

@@ -16,6 +16,9 @@
 #include "shcgen_psd.h"
 #include "shcgen_request.h"
 #include "shcgen_sym_io.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // MOV.W @(disp,PC) reaches 255 words, and MOV.L 255 longs. The code and
 // literals a reach test counts stay POOL_MARGIN bytes short of that reach.
@@ -109,8 +112,8 @@ short SHC_CDECL decide_literal_pool_placement(shcgen_psd *rec,
 {
     short pool_bytes;
     shcgen_ea *pending_ea;
-#if SHC_VC4 && (SHC_RELEASE == 5031 ||                                         \
-                SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
+#if SHC_VC4 &&                                                                 \
+    (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
     // Nothing reads literal_slot. VC4.1 gives pending_ea a stack slot, as
     // R32's and R01's originals do, only where its address is taken.
     shcgen_ea **literal_slot = &pending_ea;

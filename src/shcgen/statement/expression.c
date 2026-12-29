@@ -6,6 +6,9 @@
 #include "shcgen_reg_file.h"
 #include "shcgen_statement.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL generate_statement_expression(shcgen_node *stmt,
                                              short true_label,
@@ -30,6 +33,13 @@ void SHC_CDECL generate_statement_expression(shcgen_node *stmt,
     *(short *)&g_used_fpr_mask &= ~SHCGEN_SCRATCH_FPR_MASK;
     reset_r0_candidate();
     init_node_descriptors(stmt);
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (shcgen_r0var_statement(
+            g_r0_candidate != 0 ? (int)g_r0_candidate->count : -1,
+            g_r0_candidate != 0 ? (int)g_r0_candidate->symx : 0)) {
+        g_r0_candidate = 0;
+    }
+#endif
     // g_r0_candidate is the variable this statement names most often as a or b
     // in *(a + b), count times. It stays the R0 candidate only if it has a
     // register, and the statement's indexed dereferences number fewer than

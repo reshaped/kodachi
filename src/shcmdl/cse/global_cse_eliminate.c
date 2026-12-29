@@ -2,6 +2,9 @@
 // its members, the classes it splits, the temporary's assignment, and the
 // pass's tables.
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 il_node *SHC_CDECL cse_drop_class_head(il_node *head)
 {
@@ -138,7 +141,8 @@ il_node *SHC_CDECL cse_eliminate_node(il_node *node, bblock *block)
     node_list *head;
     node_list *cur;
     int memory_kind;
-#elif SHC_VC4 && (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
+#elif SHC_VC4 &&                                                               \
+    (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
     node_list *entry;
     node_list **pp;
     node_list *cur;
@@ -164,6 +168,9 @@ il_node *SHC_CDECL cse_eliminate_node(il_node *node, bblock *block)
 #endif
 
     (void)block;
+#if defined(SHC_SF3)
+    shcmdl_castmul_visit(node);
+#endif
     // VC6 builds R04 to R13 only from TY_IS_ARRAY's two tests on node->type.
     // From ty, 10 of its 359 bytes differ. VC4.1 builds R10, R26, R01 and R03
     // only with the masked type in ty. From the two tests, R10, R26 and R03
@@ -196,7 +203,11 @@ il_node *SHC_CDECL cse_eliminate_node(il_node *node, bblock *block)
             if (node == cur->node) {
                 if (node->cse_next != 0) {
                     blk = cse_find_common_block(node, memory_kind);
-                    if (blk != 0) {
+                    if (blk != 0
+#if defined(SHC_SF3)
+                        && shcmdl_gcse_block_ok(node, blk)
+#endif
+                    ) {
                         stmt = cse_find_using_stmt(blk, node);
                         node = cse_replace_with_temp(stmt, node, blk);
                     }
@@ -212,7 +223,8 @@ il_node *SHC_CDECL cse_eliminate_node(il_node *node, bblock *block)
     } else if (g_op_class[(int)node->op] == OP_ORDERED ||
                g_op_class[(int)node->op] == OP_COMMUTATIVE ||
                g_op_class[(int)node->op] == OP_MEMORY) {
-#if !(SHC_VC4 && (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101))
+#if !(SHC_VC4 &&                                                               \
+      (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101))
 #define entry cur
 #endif
         for (i = 0; i < EXPR_HASH_BUCKETS; i++) {
@@ -232,14 +244,20 @@ il_node *SHC_CDECL cse_eliminate_node(il_node *node, bblock *block)
                     blk = cse_find_common_block(
                         node, (node->flag2 & CSE_MEMORY_DEPENDENT) ? 1 : 0);
 #endif
-                    if (blk != 0) {
+                    if (blk != 0
+#if defined(SHC_SF3)
+                        && shcmdl_gcse_block_ok(node, blk) &&
+                        shcmdl_castmul_ok(node)
+#endif
+                    ) {
                         stmt = cse_find_using_stmt(blk, node);
                         return cse_replace_with_temp(stmt, node, blk);
                     }
                 }
             }
         }
-#if !(SHC_VC4 && (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101))
+#if !(SHC_VC4 &&                                                               \
+      (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101))
 #undef entry
 #endif
     }

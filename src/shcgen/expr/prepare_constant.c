@@ -4,6 +4,9 @@
 #include "shcgen_expr.h"
 #include "shcgen_memory.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Whether the current expression has reused a register cache slot. VC6 builds
 // R04 to R13 only with the flag tested as a signed char. From the plain test,
@@ -78,7 +81,11 @@ void SHC_CDECL prepare_constant_node(shcgen_node *node)
                 desc->value.labels != 0) {
                 goto restore;
             }
-            if ((desc->value.type & SHC_EA_MODE_MASK) == SHC_EA_REG) {
+            if ((desc->value.type & SHC_EA_MODE_MASK) == SHC_EA_REG
+#if defined(SHC_SF3)
+                && !shcgen_narrow_const(parent->type)
+#endif
+            ) {
                 goto restore;
             }
         }

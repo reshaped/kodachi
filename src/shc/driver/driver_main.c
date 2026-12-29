@@ -5,6 +5,9 @@
 #include "shc_driver.h"
 #include "shc_io.h"
 #include "shc_stage.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shc_v4_profile.h"
+#endif
 
 #define ARGV_SLOTS 128
 // A temporary directory's name: "SHC", four hex digits and a backslash.
@@ -18,11 +21,49 @@
 // The attribute bit that marks a search's result as a directory.
 #define ATTRIB_SUBDIR 0x10
 
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+static void apply_profile_args(int *argc_p, char **argv)
+{
+    static char s_profile_env[64];
+    int in_idx;
+    int out_idx = 1;
+
+    for (in_idx = 1; in_idx < *argc_p && argv[in_idx] != 0; in_idx++) {
+        const char *arg = argv[in_idx];
+        if ((arg[0] == '-' || arg[0] == '/') &&
+            (arg[1] == 'p' || arg[1] == 'P') &&
+            (arg[2] == 'r' || arg[2] == 'R') &&
+            (arg[3] == 'o' || arg[3] == 'O') &&
+            (arg[4] == 'f' || arg[4] == 'F') &&
+            (arg[5] == 'i' || arg[5] == 'I') &&
+            (arg[6] == 'l' || arg[6] == 'L') &&
+            (arg[7] == 'e' || arg[7] == 'E') && arg[8] == '=') {
+            const char *val = arg + 9;
+            if (shc_v4_parse_profile(val) < 0 || strlen(val) >= 48) {
+                fprintf(stderr, "shc: unknown profile '%s'\n", val);
+                stock_exit(3);
+            }
+            stock_sprintf(s_profile_env, "SHC_PROFILE=%s", val);
+            if (stock_putenv(s_profile_env) != 0) {
+                report_error_and_exit(SHC_MSG_BAD_ENV_VAR);
+            }
+            continue;
+        }
+        argv[out_idx++] = argv[in_idx];
+    }
+    argv[out_idx] = 0;
+    *argc_p = out_idx;
+}
+#endif
+
 void SHC_CDECL driver_main(int argc, char **argv)
 {
     set_signal_handlers(SIGNALS_DRIVER);
     record_stage_time(TIME_START_RUN);
     g_argv = expand_wildcards(&argc, argv);
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    apply_profile_args(&argc, g_argv);
+#endif
     g_argc = argc;
     init_driver();
     run_prm_stage();

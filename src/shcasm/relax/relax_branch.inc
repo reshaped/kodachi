@@ -11,6 +11,11 @@ char spooled_label[2];
 code_length = 0;
 SHCASM_LOWER_PC(rec, pass);
 branch_distance = compute_branch_displacement(rec, pass);
+#if defined(SHCASM_RELAX_CALL_SLACK)
+if (branch_distance > 0 && branch_distance != UNKNOWN_DISPLACEMENT) {
+    branch_distance -= shcasm_call_slack();
+}
+#endif
 if (branch_distance >= BRA_MIN_BYTES && branch_distance <= BRA_MAX_BYTES) {
     if (pass == 1) {
         record_size_decision_byte(SHCASM_FORM_DIRECT);

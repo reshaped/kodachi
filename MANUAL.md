@@ -49,6 +49,28 @@ All eleven releases compile C for SH-2 and SH-4. R10, R26, R31, R32 and R03 also
 
 **R31 or R32?** They ship identical copies of those three tools. The compilers can differ by a single register. When [R31 frees `DR2` after a transfer](src/shcgen/expr/node_descriptor.c#L499), it forgets the value cached in `R2`. [R32 remembers it](tests/shcgen/shcgen_test.c#L186).
 
+### Pre-5.0 profiles
+
+`RELEASE=saturn` and `RELEASE=sf3` extend R26’s four back-end stages with pre-5.0 SH-2 code generation rules, keeping Saturn and CPS-3 rules physically separate. `saturn` pairs R26’s compiler and `cnvs` with R10’s `asmsh` and `lnk`. `sf3` builds all of them from R26.
+
+```sh
+make -j8 RELEASE=saturn
+build/saturn/shc -profile=saturn -cpu=sh2 -optimize=1 -speed game.c -object=game.obj
+
+make -j8 RELEASE=sf3
+build/sf3/shc -profile=3s -cpu=sh2 -division=cpu -optimize=1 -speed game.c -object=game.obj
+```
+
+Pass `-profile=<name>` to `shc` (or set `SHC_PROFILE` when invoking stages directly). Individual rule environment variables still override the active profile. `-profile=r26` disables every pre-5.0 rule and reproduces stock R26.
+
+| Target | `-profile=` | Rule set |
+|---|---|---|
+| `saturn` | `saturn` (default), `burning-rangers` | Sega Saturn game code (*Burning Rangers*) |
+| `saturn` | `sbl601`, `bup`, `cpk`, `adx`, `ffs` | Sega Saturn libraries (SBL 6.01, BUP 1.21, Cinepak 1.20, CRI ADX, CRI FFS) |
+| `sf3` | `cps3` (default), `3s` | Capcom CPS-3 (*Street Fighter III: 3rd Strike*) |
+| `sf3` | `2i` | *Street Fighter III: 2nd Impact* (clears `GEN_NARROW_CONST` at `-optimize=0`) |
+| `sf3` | `ng`, `ng-sound` | *Street Fighter III: New Generation* and its `SPEED_STABLE` sound units |
+
 ## Find the first difference
 
 Compare `game.src` with the original disassembly. Start at the first instruction that differs. One extra load can move every branch and literal pool below it.

@@ -3,6 +3,9 @@
 // instructions a shift takes.
 #include "shcgen_expr.h"
 #include "shcgen_reg_choice.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 short SHC_CDECL single_bit_position(int value)
 {
@@ -134,6 +137,9 @@ int SHC_CDECL mul_fits_16bit_multiply(shcgen_node *node)
         }
     }
     if (left_narrow &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        (shcgen_mul_l() & 1) == 0 &&
+#endif
         is_16bit_multiplier_constant(
             right, SHCGEN_UNSIGNED_OPERAND(left_source->type)) != 0) {
         return 1;

@@ -10,6 +10,9 @@
 #include "shcgen_request.h"
 #include "shcgen_statement.h"
 #include "shcgen_switch.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // g_request->case_mode: no -case option, or -case=table. The third value, 1, is
 // -case=ifthen, which always gives the chain of compares.
@@ -159,6 +162,9 @@ void SHC_CDECL generate_switch_statement(shcgen_node *sw)
     if (g_switch_default_label == 0) {
         g_switch_default_label = g_break_label;
     }
+#if defined(SHC_SF3)
+    shcgen_chain_switch(explicit_default != 0);
+#endif
     if (use_compare_chain) {
         dispatch_regs = emit_switch_compare_chain(serial, filno, linno);
     } else {

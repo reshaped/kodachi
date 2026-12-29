@@ -3,6 +3,9 @@
 #include "shcpep_io.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define MSG_SHARED_PIC_LITERAL 4851
 
@@ -203,9 +206,8 @@ short SHC_CDECL decide_literal_pool_placement(shcpep_psd *rec, shc_file *fp)
     // VC4.1's R10, R32 and R01 switch on a copy of the opcode. Switching on
     // rec->op, R32 adds new_bytes first in the three reach tests instead of
     // last. R10 and R01 change in 1024 and 145 bytes.
-#if SHC_VC4 &&                                                                 \
-    (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 ||                             \
-     SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
+#if SHC_VC4 && (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 ||                  \
+                SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
     unsigned char op;
 #endif
 

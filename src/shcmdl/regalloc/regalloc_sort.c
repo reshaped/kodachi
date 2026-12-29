@@ -2,6 +2,9 @@
 // each register lives through, and give each block registers of its own.
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // R10, and R01 and later, define this function here, and R26 to R32 after
 // set_expression_life, as a do loop. From this copy alone VC4.1 has 3 of
@@ -305,6 +308,9 @@ void SHC_CDECL sort_lregs_by_profit(void)
     lreg *lr;
     int i;
 
+#if defined(SHC_SF3)
+    shcmdl_iv_web_reorder();
+#endif
     for (i = 1, lr = g_lreg_list; lr != 0; ++i, lr = lr->next) {
         g_lreg_table[i] = lr;
     }
@@ -662,114 +668,116 @@ void SHC_CDECL allocate_block_registers(void)
                             blk->usepreg |= reg_mask;
                         } else {
 #endif
-                            blk->usefreg |= reg_mask;
+                        blk->usefreg |= reg_mask;
 #if SHC_RELEASE >= 5026
-                            if (g_cmn_info->cpu == SHCMDL_CPU_SH4 &&
-                                (first_nd->type & TY_BASE_MASK) == TY_DOUBLE) {
-                                // R26 through R31 leave reg + 1 out of
-                                // used_mask, so the next candidate in this
-                                // pass can take it.
+                        if (g_cmn_info->cpu == SHCMDL_CPU_SH4 &&
+                            (first_nd->type & TY_BASE_MASK) == TY_DOUBLE) {
+                            // R26 through R31 leave reg + 1 out of
+                            // used_mask, so the next candidate in this
+                            // pass can take it.
 #if SHC_VC6
-                                blk->usefreg |= 1U << (reg + 1);
-                                used_mask |= 1U << (reg + 1);
+                            blk->usefreg |= 1U << (reg + 1);
+                            used_mask |= 1U << (reg + 1);
 #elif SHC_RELEASE >= 5032
-                                reg_mask = 1U << (reg + 1);
-                                blk->usefreg |= reg_mask;
-                                used_mask |= reg_mask;
+                            reg_mask = 1U << (reg + 1);
+                            blk->usefreg |= reg_mask;
+                            used_mask |= reg_mask;
 #else
-                                blk->usefreg |= 1U << (reg + 1);
+                    blk->usefreg |= 1U << (reg + 1);
 #endif
-                            }
+                        }
 #endif
 #if SHC_RELEASE != 5031
-                        }
+                    }
 #endif
-                    } else {
-                        blk->usepreg |= reg_mask;
-                    }
-                    if (first_nd->op == IL_CONST) {
-                        lr->chain.data->contents = CONST_LITERAL;
-                    } else {
-                        lr->chain.data->contents = CONST_BLOCK_TEMP;
-                    }
-                    nleaf = new_temporary_leaf();
-                    tmp_id = alloc_node();
-                    assignment = alloc_node();
-                    // Arrays and functions become pointers. Under
-                    // TY_ALIGNED_KIND_MASK a function reads as TY_POINTER, so
-                    // its test takes TY_BASE_MASK.
-                    type_hi = (first_nd->type & TY_ALIGNED_KIND_MASK);
-                    first_type = (char)first_nd->type;
-                    assignment->type =
-                        (type_hi == TY_ARRAY || type_hi == TY_ARRAY_ALIGN4 ||
-                         (first_type & TY_BASE_MASK) == TY_FUNCTION)
-                            ? TY_POINTER
+                }
+                else
+                {
+                    blk->usepreg |= reg_mask;
+                }
+                if (first_nd->op == IL_CONST) {
+                    lr->chain.data->contents = CONST_LITERAL;
+                } else {
+                    lr->chain.data->contents = CONST_BLOCK_TEMP;
+                }
+                nleaf = new_temporary_leaf();
+                tmp_id = alloc_node();
+                assignment = alloc_node();
+                // Arrays and functions become pointers. Under
+                // TY_ALIGNED_KIND_MASK a function reads as TY_POINTER, so
+                // its test takes TY_BASE_MASK.
+                type_hi = (first_nd->type & TY_ALIGNED_KIND_MASK);
+                first_type = (char)first_nd->type;
+                assignment->type =
+                    (type_hi == TY_ARRAY || type_hi == TY_ARRAY_ALIGN4 ||
+                     (first_type & TY_BASE_MASK) == TY_FUNCTION)
+                        ? TY_POINTER
 #if SHC_VC6
-                            : first_type;
+                        : first_type;
 #else
-                            : first_nd->type;
+                                : first_nd->type;
 #endif
-                    assignment->op = IL_ASSIGN;
-                    tmp_id->type = assignment->type;
-                    tmp_id->nleaf = (short)nleaf;
-                    tmp_id->symx = g_temp_symx;
-                    tmp_id->op = IL_ID;
-                    tmp_id->lreg = (short)lregno;
-                    lr->priori = lregno;
-                    insert_parent(first_nd, assignment);
-                    insert_operands(assignment, tmp_id, 1);
-                    if (first_nd->op == IL_CONST) {
-                        assignment->type = TY_INT;
-                        tmp_id->type = TY_INT;
-                        wrap = alloc_node();
-                        wrap->op = IL_CAST;
-                        wrap->type = first_nd->type;
-                        first_nd->type = TY_INT;
-                        insert_parent(assignment, wrap);
-                    }
-                    if (first_nd->op == IL_ID &&
-                        (first_nd->type & TY_BASE_MASK) == TY_FUNCTION &&
-                        BLOCK_HAS_SYMBOL(first_nd->symx) &&
-                        g_symtab[first_nd->symx].sclass == SYM_EXTERN &&
-                        assignment->parent->op == IL_CALL) {
-                        wrap = alloc_node();
-                        wrap->type = first_nd->type;
-                        wrap->op = IL_ASTER;
-                        assignment->type = TY_POINTER;
-                        tmp_id->type = TY_POINTER;
-                        insert_parent(assignment, wrap);
-                    }
-                    for (ref = first_nd->cmnexp; ref != 0; ref = ref->refchn) {
-                        if ((ref->op == IL_ID || ref->op == IL_CONST) &&
-                            ref != first_nd) {
-                            // Leave the destination of a write in place.
-                            if (operand_index(ref) == 1 &&
-                                (IS_ASSIGNMENT(ref->parent->op) ||
-                                 IS_INC_DEC(ref->parent->op))) {
-                                continue;
-                            }
-                            replace_with_register_temp(ref, nleaf, lr);
+                assignment->op = IL_ASSIGN;
+                tmp_id->type = assignment->type;
+                tmp_id->nleaf = (short)nleaf;
+                tmp_id->symx = g_temp_symx;
+                tmp_id->op = IL_ID;
+                tmp_id->lreg = (short)lregno;
+                lr->priori = lregno;
+                insert_parent(first_nd, assignment);
+                insert_operands(assignment, tmp_id, 1);
+                if (first_nd->op == IL_CONST) {
+                    assignment->type = TY_INT;
+                    tmp_id->type = TY_INT;
+                    wrap = alloc_node();
+                    wrap->op = IL_CAST;
+                    wrap->type = first_nd->type;
+                    first_nd->type = TY_INT;
+                    insert_parent(assignment, wrap);
+                }
+                if (first_nd->op == IL_ID &&
+                    (first_nd->type & TY_BASE_MASK) == TY_FUNCTION &&
+                    BLOCK_HAS_SYMBOL(first_nd->symx) &&
+                    g_symtab[first_nd->symx].sclass == SYM_EXTERN &&
+                    assignment->parent->op == IL_CALL) {
+                    wrap = alloc_node();
+                    wrap->type = first_nd->type;
+                    wrap->op = IL_ASTER;
+                    assignment->type = TY_POINTER;
+                    tmp_id->type = TY_POINTER;
+                    insert_parent(assignment, wrap);
+                }
+                for (ref = first_nd->cmnexp; ref != 0; ref = ref->refchn) {
+                    if ((ref->op == IL_ID || ref->op == IL_CONST) &&
+                        ref != first_nd) {
+                        // Leave the destination of a write in place.
+                        if (operand_index(ref) == 1 &&
+                            (IS_ASSIGNMENT(ref->parent->op) ||
+                             IS_INC_DEC(ref->parent->op))) {
+                            continue;
                         }
+                        replace_with_register_temp(ref, nleaf, lr);
                     }
-                    // R10 and R26 read cand_cell again here, after the
-                    // calls above. VC4.1 does so only through this
-                    // volatile read: without it R10's function has 1494 bytes
-                    // for 1493 and R26's 1562 for 1571.
+                }
+                // R10 and R26 read cand_cell again here, after the
+                // calls above. VC4.1 does so only through this
+                // volatile read: without it R10's function has 1494 bytes
+                // for 1493 and R26's 1562 for 1571.
 #if SHC_VC4 && (SHC_RELEASE == 5010 || SHC_RELEASE == 5026)
-                    lregno++;
-                    (*(node_list *volatile *)&cand_cell)->node = assignment;
+                lregno++;
+                (*(node_list *volatile *)&cand_cell)->node = assignment;
 #else
-                    cand_cell->node = assignment;
-                    lregno++;
+                        cand_cell->node = assignment;
+                        lregno++;
 #endif
-                    break;
-                }
-                if (cand_cell == 0) {
-                    break;
-                }
+                break;
+            }
+            if (cand_cell == 0) {
+                break;
             }
         }
     }
+}
 }
 
 #undef BLOCK_HAS_SYMBOL

@@ -43,6 +43,14 @@ void SHC_CDECL initialize_tables(void)
         g_layout[i].stride = g_table_stride[i];
         g_layout[i].bytes = 0;
     }
+#if !defined(_MSC_VER)
+    // lnk_output_section's program pointer widens its record on 64-bit hosts.
+    g_layout[LNK_OUTPUT_SECTIONS].quantum =
+        (g_table_quantum[LNK_OUTPUT_SECTIONS] /
+         g_table_stride[LNK_OUTPUT_SECTIONS]) *
+        (int)sizeof(lnk_output_section);
+    g_layout[LNK_OUTPUT_SECTIONS].stride = (int)sizeof(lnk_output_section);
+#endif
     for (i = 0; i < LNK_TABLE_COUNT; ++i) {
         g_tables[i].blocks = 0;
         g_tables[i].data = 0;

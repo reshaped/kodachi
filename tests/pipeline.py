@@ -75,7 +75,7 @@ class Stage:
         if RELEASES[release].number < 5101:
             title = messages(build, "shctil")[f"s_phase_{PHASES[name]}"]
             self.phase = title.encode("ascii") + b"\n"
-        self.env = env
+        self.env = {**env, "SHC_PROFILE": "r26"} if build.name in ("saturn", "sf3") else env
 
     def run(self, work: Path, *args: str, status: int = OK) -> None:
         """Run the stage in WORK on ARGS. It must exit with STATUS and print nothing but its phase line."""

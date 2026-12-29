@@ -6,6 +6,9 @@
 #include "shcgen_reg_choice.h"
 #include "shcgen_scratch_reg.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL prepare_conditional_node(shcgen_node *node)
 {
@@ -124,7 +127,17 @@ void SHC_CDECL prepare_conditional_node(shcgen_node *node)
     // cond branches to a new false label, which emit_conditional_node puts
     // before the else arm.
     cond->desc->false_label = make_new_label_number();
+#if defined(SHC_SF3)
+    SHCGEN_BEGIN_OPERAND(cond->desc, node->desc);
+    desc = cond->desc;
+    if (desc->pref_regs == 0 && desc->fpref_regs == 0 &&
+        (shcgen_cond_pref_mode() & 2) == 0) {
+        desc->pref_regs = node->desc->pref_regs;
+        cond->desc->fpref_regs = node->desc->fpref_regs;
+    }
+#else
     SHCGEN_BEGIN_SIBLING_VIA(desc, cond, node);
+#endif
     prepare_node(cond);
     if (SHCGEN_TRACK_PR(g_request)) {
         push_fpscr_pr_state();

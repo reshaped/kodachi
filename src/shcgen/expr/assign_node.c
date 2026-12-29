@@ -8,6 +8,9 @@
 #include "shcgen_reg_move.h"
 #include "shcgen_select.h"
 #include "shcgen_template_plan.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Register r's bits in a mask of GPRs: none for an FR, nor for a DR from R31
 // on. Before R31 a DRn has Rn's bit.
@@ -100,7 +103,11 @@ void SHC_CDECL prepare_assign_node(shcgen_node *node)
               (g_symbol_table[SHCGEN_ABS_INDEX((int)g_current_function)].attr &
                SHCGEN_ATTR_NOREGALLOC) == 0) ||
              (GPR_BITS(left->desc->value.base) &
-              (unsigned int)SHCGEN_CALLEE_GPR_MASK) == 0)) {
+              (unsigned int)SHCGEN_CALLEE_GPR_MASK) == 0)
+#if defined(SHC_SF3)
+            && !shcgen_assign_no_cond_handover(right)
+#endif
+        ) {
             right->desc->pref_regs =
                 (unsigned short)GPR_BITS(left->desc->value.base);
             right->desc->busy_regs ^= GPR_BITS(left->desc->value.base);

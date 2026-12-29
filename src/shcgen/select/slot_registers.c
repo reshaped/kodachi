@@ -681,6 +681,12 @@ void SHC_CDECL assign_template_slot_registers(
             if (SPEC_KIND(spec) != SHCGEN_SPEC_DESCENDING) {
                 pref_mask |= SHCGEN_R0_MASK;
             }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            {
+                short shcgen_r0var_slot_pref(shcgen_node * n, short pref);
+                pref_mask = shcgen_r0var_slot_pref(node, pref_mask);
+            }
+#endif
             // node's target is taken even where operand_regs holds it. Only
             // tmpl's clobbers and this request's exclusions rule it out.
             if (slot_state[slot] == SHCGEN_SLOT_STATE_RESULT &&
@@ -732,9 +738,21 @@ void SHC_CDECL assign_template_slot_registers(
                     }
                 }
             } else {
+#if defined(SHC_SF3)
+                int shcgen_last_idx_keep(const shcgen_node *n, int chosen,
+                                         unsigned int excluded);
+                signed char last_before = g_last_chosen_reg;
+#endif
                 ascending = (SPEC_KIND(spec) != SHCGEN_SPEC_DESCENDING);
                 chosen_reg = choose_general_register(selector_or_mask,
                                                      pref_mask, ascending);
+#if defined(SHC_SF3)
+                if (shcgen_last_idx_keep(node, chosen_reg,
+                                         (unsigned int)selector_or_mask &
+                                             0xffffU)) {
+                    g_last_chosen_reg = last_before;
+                }
+#endif
                 if (chosen_reg != -1) {
                     slot_regs[slot] = (signed char)chosen_reg;
                 } else {

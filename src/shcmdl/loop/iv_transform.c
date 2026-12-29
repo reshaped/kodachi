@@ -3,6 +3,9 @@
 #include <limits.h>
 
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // The step's magnitude in try_auto_increment_access. VC4.1 builds its
 // originals only from abs(): from the unsigned conditional, the function has
@@ -65,6 +68,20 @@ int SHC_CDECL try_auto_increment_access(il_node *init_expr, il_node *tmp_id,
             }
         }
     }
+#if defined(SHC_SF3)
+    if (access != 0 && access->op == IL_CAST &&
+        (shcmdl_iv_autoinc_rules() & 1) != 0) {
+        free_tree(wrapper);
+        return 1;
+    }
+#endif
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (access != 0 && (shcmdl_iv_rules() & 8) != 0 &&
+        (access->type & TY_KIND_MASK) == TY_STRUCT) {
+        free_tree(wrapper);
+        return 1;
+    }
+#endif
     if (access != 0 && induction_step(g_iv_update_stmt) == 1) {
         if (IS_ASSIGNMENT(access->parent->op)) {
             // VC6 builds the originals of R04 and later only from a switch

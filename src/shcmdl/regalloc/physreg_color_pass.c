@@ -2,6 +2,9 @@
 // argument's slot.
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 void SHC_CDECL assign_physical_registers(void)
 {
@@ -107,10 +110,17 @@ void SHC_CDECL assign_physical_registers(void)
             // A saved register needs MIN_SAVED_GPR_PRIORITY, measured before
             // clash costs. Under #pragma noregalloc no value that spans a
             // call takes one.
+#if defined(SHC_SF3)
+            if (slot >= SHCMDL_GPR_ARG_LIMIT &&
+                g_lreg_table[i]->priori < shcmdl_saved_prio()) {
+                continue;
+            }
+#else
             if (slot >= SHCMDL_GPR_ARG_LIMIT &&
                 g_lreg_table[i]->priori < MIN_SAVED_GPR_PRIORITY) {
                 continue;
             }
+#endif
             if (slot >= SHCMDL_GPR_ARG_LIMIT && noregalloc != 0 &&
                 lreg_spans_call(g_lreg_table[i]) != 0) {
                 continue;

@@ -42,7 +42,13 @@ close_span:
     g_pool_prev_lit_bytes = 0;
     CODE_BYTES = 0;
     LIT_BYTES = 0;
+#if defined(SHC_SF3)
+    if (!shcpep_case_word()) {
+        g_pool_cur_has_word = 0;
+    }
+#else
     g_pool_cur_has_word = 0;
+#endif
     g_pool_prev_has_word = 0;
 } else if (rec->op == SHC_OP_PROGRAM) {
     g_pool_prev_code_bytes = OUT_OF_REACH;

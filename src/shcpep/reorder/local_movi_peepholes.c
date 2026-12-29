@@ -10,6 +10,9 @@
 #include "shcpep_registers.h"
 #include "shcpep_reorder.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define HIGH_NIBBLE 0xf0
 #define MSG_UNKNOWN_OPCODE 4844
@@ -177,6 +180,9 @@ void SHC_CDECL form_predecrement_postincrement_addressing(shcpep_node *node)
                 }
 #endif
                 if (add != 0 && SHCPEP_IS_MOVE(scan->op) &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    (shcpep_autoinc() & 2) == 0 &&
+#endif
 #if SHC_RELEASE == 5010
                     ((signed char)scan->flg & SHC_SIZE_MASK) <= SHC_SIZE_LONG &&
 #endif
@@ -193,7 +199,11 @@ void SHC_CDECL form_predecrement_postincrement_addressing(shcpep_node *node)
                     delete_psd_record(add);
                     break;
                 }
-                if (load != 0 && scan->op == SHC_OP_ADD &&
+                if (load != 0 &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    (shcpep_autoinc() & 1) == 0 &&
+#endif
+                    scan->op == SHC_OP_ADD &&
                     SHC_EA_MODE(scan->u1.ea1) == SHC_EA_IMMEDIATE &&
                     g_access_size_bytes[(signed char)load->flg &
                                         SHC_SIZE_MASK] == scan->u1.ea1->disp &&

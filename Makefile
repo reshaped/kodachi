@@ -4,6 +4,7 @@ PYTHON ?= python3
 .DELETE_ON_ERROR:
 .PHONY: all test clean
 releases := r10 r26 r28 r31 r32 r01 r03 r04 r08 r11 r13
+profiles := saturn sf3
 warnings := -Wall -Wextra -Werror -pedantic
 
 # Preserve command-line order for "make -j clean all".
@@ -32,10 +33,10 @@ ifeq ($(goal),test)
 	$(MAKE) test RELEASE=
 endif
 	@set -e; for release in $(releases); do $(MAKE) $(goal) RELEASE=$$release; done
-else ifeq ($(filter $(releases),$(firstword $(RELEASE))),$(RELEASE))
+else ifeq ($(filter $(releases) $(profiles),$(firstword $(RELEASE))),$(RELEASE))
 include tools/native.mk
 else
-$(error Unknown RELEASE '$(RELEASE)'. Choose $(releases) or all)
+$(error Unknown RELEASE '$(RELEASE)'. Choose $(releases) $(profiles) or all)
 endif
 
 clean:

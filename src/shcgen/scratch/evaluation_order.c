@@ -1,6 +1,9 @@
 #include "shcgen_cache.h"
 #include "shcgen_expr.h"
 #include "shcgen_reg_choice.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 short SHC_CDECL try_evaluate_right_operand_first(shcgen_node *node,
                                                  shcgen_node *left,
@@ -61,8 +64,18 @@ short SHC_CDECL try_evaluate_right_operand_first(shcgen_node *node,
 #endif
                 ) {
                     node->desc->eval_flags |= SHCGEN_RIGHT_FIRST;
+#if defined(SHC_SF3)
+                    if (SHCGEN_RIGHT_FIRST_DEFER()) {
+                        SHCGEN_RIGHT_FIRST_PEND(left->desc->temp_regs &
+                                                right->desc->cached_regs);
+                    } else {
+                        invalidate_register_contents(SHCGEN_GPRS_IN_BOTH(
+                            left->desc->temp_regs & right->desc->cached_regs));
+                    }
+#else
                     invalidate_register_contents(SHCGEN_GPRS_IN_BOTH(
                         left->desc->temp_regs & right->desc->cached_regs));
+#endif
                     swapped = 1;
                 }
             } else {

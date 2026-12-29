@@ -4,6 +4,9 @@
 #include "shcgen_reg_choice.h"
 #include "shcgen_scratch_reg.h"
 #include "shcgen_select.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Whether operands of type t compare in software: a double on a CPU that keeps
 // doubles out of DRs, as every CPU does in R10, or a float without an FPU. Such
@@ -53,12 +56,20 @@ void SHC_CDECL prepare_comparison_node(shcgen_node *node)
         if (COMPARED_IN_SOFTWARE(child->type)) {
             reg = SHC_REG_R0;
         } else {
+#if defined(SHC_SF3)
+            signed char or_left_last = g_last_chosen_reg;
+#endif
             reg = choose_general_register(result_reg_exclusion_mask(node),
                                           (short)desc->pref_regs, 0);
             if (reg == -1) {
                 reg =
                     choose_general_register(0, (short)node->desc->pref_regs, 0);
             }
+#if defined(SHC_SF3)
+            if (shcgen_or_left_keep(node)) {
+                g_last_chosen_reg = or_left_last;
+            }
+#endif
         }
         node->desc->temp_regs |=
             (unsigned short)SHCGEN_REG_BIT((signed char)reg);

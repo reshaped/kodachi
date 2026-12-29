@@ -12,6 +12,9 @@
 #include "shcgen_scratch_reg.h"
 #include "shcgen_select.h"
 #include "shcgen_tree.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // The addressing mode of d's dest, 0 where there is none. VC4.1 builds R10's
 // and R03's originals only where the first read keeps it in mode for the two
@@ -38,6 +41,9 @@ void SHC_CDECL emit_node_code(shcgen_node *node)
     shcgen_ea *load_reg;
     unsigned char dest_mode;
     unsigned char nested_release;
+#if defined(SHC_SF3)
+    int or_index_owner = shcgen_or_index_begin(node);
+#endif
 
     if (node->desc->usage != SHCGEN_USE_DISCARD ||
         (node->desc->eval_flags & SHCGEN_HAS_SIDE_EFFECTS) != 0 ||
@@ -196,6 +202,9 @@ void SHC_CDECL emit_node_code(shcgen_node *node)
         emit_psd_for_node(SHC_OP_ADD, -1, nested_release, SHC_SIZE_LONG,
                           operands[0], operands[1], 0);
     }
+#if defined(SHC_SF3)
+    shcgen_or_index_end(or_index_owner);
+#endif
 }
 
 #if SHC_RELEASE >= 5111

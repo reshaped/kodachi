@@ -4,6 +4,9 @@
 // that either pass finds wins.
 #include "shcgen_cache.h"
 #include "shcgen_reg_choice.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // VC4.1 updates the word in memory, as the originals do, when the mask is
 // addressed as a single element. A plain scalar gives a load, OR and store.
@@ -80,17 +83,29 @@ short SHC_CDECL choose_general_register(unsigned short excluded,
     // R0 counts as the register chosen last and as the one register avoided,
     // which rank_register_choice charges once. Pass 1 also drops R0 from
     // preferred and scans down to it.
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (SHCGEN_R0VAR_AVOIDS(g_r0_candidate)) {
+#else
     if (g_r0_candidate != 0) {
+#endif
         g_last_chosen_reg = SHC_REG_R0;
         g_avoid_reg_mask = SHCGEN_R0_MASK;
     }
     for (pass = 0; pass <= 1 && best == -1; pass++) {
         if (pass == 1) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            if (SHCGEN_R0VAR_HELD(g_r0_candidate)) {
+#else
             if (g_r0_candidate != 0) {
+#endif
                 scan_first = SHC_REG_R4 - 1;
                 scan_last = SHC_REG_R0;
                 scan_step = -1;
-                if ((preferred & SHCGEN_R0_MASK) != 0) {
+                if ((preferred & SHCGEN_R0_MASK) != 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    && SHCGEN_R0VAR_AVOIDS(g_r0_candidate)
+#endif
+                ) {
                     preferred &= ~SHCGEN_R0_MASK;
                 }
             } else {

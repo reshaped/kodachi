@@ -2,6 +2,9 @@
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
 #include "shcmdl_loop.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 void SHC_CDECL reduce_induction_variable(iv_entry *entry)
 {
@@ -72,6 +75,11 @@ void SHC_CDECL reduce_induction_variable(iv_entry *entry)
     for (use = entry->uses; use != 0 && g_iv_reduced_count < IV_USE_LIMIT;
          use = use->next) {
         expr = use->expr;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcmdl_iv_skip_use(expr)) {
+            continue;
+        }
+#endif
         type = (signed char)expr->type;
         if ((type & TY_KIND_MASK) == TY_ARRAY ||
             (type & TY_BASE_MASK) == TY_POINTER) {
@@ -88,7 +96,11 @@ void SHC_CDECL reduce_induction_variable(iv_entry *entry)
         parent_link = &expr->parent;
         if ((*parent_link)->op == IL_ASSIGN &&
             (*parent_link)->child->op == IL_ID &&
-            (*parent_link)->child->symx < 0) {
+            (*parent_link)->child->symx < 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            && shcmdl_iv_reuse_temp(*parent_link)
+#endif
+        ) {
             tmp_id = copy_tree(COPY_NODE, (*parent_link)->child);
             counter_step = induction_step(g_iv_update_stmt);
             // An expression stored straight to a compiler temporary, one with
@@ -207,6 +219,12 @@ void SHC_CDECL reduce_induction_variable(iv_entry *entry)
 #else
             tmp_id = new_temp_id(type);
 #endif
+#if defined(SHC_SF3)
+            shcmdl_iv_web_note(entry, tmp_id->symx,
+                               (*parent_link)->op == IL_ASSIGN &&
+                                   (*parent_link)->child->op == IL_ID &&
+                                   (*parent_link)->child->symx < 0);
+#endif
             target_id = 0;
         }
 
@@ -270,6 +288,9 @@ void SHC_CDECL reduce_induction_variable(iv_entry *entry)
 #endif
 
         replace_node(expr, tmp_id);
+#if defined(SHC_SF3)
+        shcmdl_iv_addr_order(tmp_id);
+#endif
         init = new_node(IL_ASSIGN, type);
         init->filn = expr->filn;
         init->line = expr->line;
@@ -343,7 +364,11 @@ void SHC_CDECL reduce_induction_variable(iv_entry *entry)
             dump_tree(init, 0, TRACE_LOOP_IND_3_ASNDP);
         }
         if (g_iv_test_type_table[use_class][counter_class] != 0 &&
-            (use->expr->flag2 & IL_IV_ZERO_FACTOR) == 0) {
+            (use->expr->flag2 & IL_IV_ZERO_FACTOR) == 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            && shcmdl_iv_test_use(use_class, counter_class)
+#endif
+        ) {
             test_use = use;
             test_init = init;
 #if SHC_RELEASE >= 5103

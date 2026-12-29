@@ -7,6 +7,9 @@
 #include "shcpep_mask.h"
 #include "shcpep_records.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 void SHC_CDECL optimize_flow_graph(void)
 {
@@ -71,6 +74,11 @@ char SHC_CDECL simplify_flow_block(shcpep_flow_block *block)
     char removed;
 
     removed = 0;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if ((shcpep_no_thread() & 2) != 0) {
+        return 0;
+    }
+#endif
     if (block == 0 || block->code == 0 || block->prev == 0) {
         return 0;
     }
@@ -83,7 +91,11 @@ char SHC_CDECL simplify_flow_block(shcpep_flow_block *block)
                     break;
                 }
             }
-            if (edge == 0) {
+            if (edge == 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                || shcpep_keep_jump_to_next(block)
+#endif
+            ) {
                 break;
             }
             if (!retarget_block_branch(block->prev, 0, 0, 0)) {
@@ -96,7 +108,11 @@ char SHC_CDECL simplify_flow_block(shcpep_flow_block *block)
         // the jump's destination on the former fall-through path.
         if (prev != 0 && prev->prev != 0 && prev->prev->target == block &&
             (prev->prev->flags & SHCPEP_FLOW_NO_FALLTHROUGH) == 0 &&
-            (prev->flags & SHCPEP_FLOW_NO_FALLTHROUGH) != 0) {
+            (prev->flags & SHCPEP_FLOW_NO_FALLTHROUGH) != 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+            && !shcpep_keep_branch_over_jump()
+#endif
+        ) {
             branch = find_block_final_record(prev->code);
             if (branch != 0 &&
                 find_previous_psd_record(prev->code, branch) == 0) {
@@ -129,6 +145,11 @@ char SHC_CDECL simplify_flow_block(shcpep_flow_block *block)
     }
     edge = block->preds;
     if (edge == 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcpep_exit_kept(block)) {
+            return 0;
+        }
+#endif
         if (block->prev->flags & SHCPEP_FLOW_NO_FALLTHROUGH) {
             removed = unlink_unreferenced_flow_block(block);
         } else if (block->flags & SHCPEP_FLOW_LABEL_ONLY) {
@@ -154,6 +175,9 @@ char SHC_CDECL simplify_flow_block(shcpep_flow_block *block)
         if (target != 0) {
             labno = target->code->labno;
             if (labno != 0 && labno != code->labno &&
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                !shcpep_no_thread_here(block, target) &&
+#endif
                 append_pred_edges(target, edge)) {
                 // Transfer the whole chain before changing its branches.
                 block->preds = 0;
@@ -213,6 +237,9 @@ char SHC_CDECL build_flow_blocks(void)
             (tail->flags & SHCPEP_FLOW_NO_FALLTHROUGH)) {
             dead = code;
             while (dead != 0 && dead->labno == 0) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                shcpep_gap_note(tail->code->target_labno, dead);
+#endif
                 // Inline assembly can supply an entry the graph cannot
                 // see. Earlier deletions in the same block stand.
                 for (node = dead; node != 0; node = node->next) {
@@ -230,7 +257,11 @@ char SHC_CDECL build_flow_blocks(void)
                 if (node != 0) {
                     break;
                 }
-                if (dead->target_labno != 0) {
+                if (dead->target_labno != 0
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                    && !shcpep_dead_ref_kept(dead->target_labno)
+#endif
+                ) {
                     decrement_label_ref_count(dead->target_labno);
                 }
                 code = dead->next_block;

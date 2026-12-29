@@ -1,6 +1,9 @@
 // Join the webs that two-operand arithmetic connects, and make register
 // candidates of the constants and addresses each block uses.
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // IL_ADD to IL_B_OR: the arithmetic, shift and bitwise operators.
 #define IS_ARITHMETIC(op) (((op) & IL_GROUP_MASK) == (IL_ADD & IL_GROUP_MASK))
@@ -216,11 +219,19 @@ void SHC_CDECL weigh_common_expression_candidates(void)
                     references = 0;
                     for (; ref != 0; ref = ref->refchn) {
                         if (ref->op == IL_CONST) {
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                            if (shcmdl_argconst_fit(1, ref->parent,
+                                                    operand_index(ref),
+                                                    ref->val, use) != 0) {
+                                continue;
+                            }
+#else
                             if (is_immediate_operand(ref->parent,
                                                      operand_index(ref),
                                                      ref->val) != 0) {
                                 continue;
                             }
+#endif
                             if (IS_SHIFT_COUNT(ref)) {
                                 continue;
                             }
@@ -377,10 +388,17 @@ void SHC_CDECL collect_register_candidate(il_node *node)
         if ((target->flag & IL_STATEMENT_ROOT) != 0) {
             return;
         }
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        if (shcmdl_argconst_fit(4, target->parent, operand_index(target),
+                                target->val, 0) != 0) {
+            return;
+        }
+#else
         if (is_immediate_operand(target->parent, operand_index(target),
                                  target->val) != 0) {
             return;
         }
+#endif
         if (target->parent->parent->op == IL_CALL &&
             target->parent->parent->child->op == IL_ID &&
             target->parent->parent->child->symx >= 0 &&
@@ -459,6 +477,11 @@ void SHC_CDECL hash_common_expression_candidate(bblock *blk, il_node *cand_expr)
     char prior_type;
     char expr_type;
 
+#if defined(SHC_SF3)
+    if (shcmdl_cast_address_leaf(cand_expr)) {
+        return;
+    }
+#endif
     if (IS_ASSIGNMENT(cand_expr->op) || IS_INC_DEC(cand_expr->op)) {
         expr_target = cand_expr->child;
     } else {

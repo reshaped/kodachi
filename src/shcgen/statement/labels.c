@@ -8,6 +8,9 @@
 #include "shcgen_reg_choice.h"
 #include "shcgen_reg_file.h"
 #include "shcgen_statement.h"
+#if defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 void SHC_CDECL generate_label_statement(shcgen_node *stmt)
 {
@@ -91,7 +94,12 @@ void SHC_CDECL generate_goto_statement(shcgen_node *stmt)
         label_ea = make_label_operand((short)(stmt->symx + SHCGEN_SYMBOL_BIAS));
     }
     reg = choose_general_register(0, 0, 0);
+#if defined(SHC_SF3)
+    remove_serial_from_free_ranges(
+        shcgen_jump_temp_regs(4, (short)SHCGEN_REG_BIT(reg)), g_stmt_serial);
+#else
     remove_serial_from_free_ranges((short)SHCGEN_REG_BIT(reg), g_stmt_serial);
+#endif
     fill_psd_record(&g_psd_scratch, SHC_OP_JUMP, SHC_SIZE_LONG, 0,
                     g_stmt_serial, g_msg_filn, g_msg_line, label_ea, 0, 0, reg);
     emit_psd_record(&g_psd_scratch, 0);

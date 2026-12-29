@@ -2,6 +2,9 @@
 // memory reference, the sharing within one block that the DAG pass asks for,
 // and the tree comparison both use.
 #include "shcmdl_driver.h"
+#if defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 void SHC_CDECL common_subexpression_elimination(void)
 {
@@ -428,7 +431,11 @@ il_node *SHC_CDECL cse_replace_with_temporary(il_node *node, node_list *origin,
     (void)origin;
     if (node->op == IL_CAST) {
         rank_dst = node_type_rank(node);
+#if defined(SHC_SF3)
+        rank_src = shcmdl_cast_operand_rank(node->child);
+#else
         rank_src = node_type_rank(node->child);
+#endif
         // VC4.1 builds R01's original only with rank_src on the left. With
         // rank_dst there, it swaps cmp's operands.
 #if SHC_VC4 && SHC_RELEASE == 5101
@@ -763,7 +770,8 @@ il_node *SHC_CDECL common_expression_to_temp(il_node *head, node_list *stmt,
 #endif
     il_node *assignment;
     il_node *temp;
-#if SHC_VC4 && (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
+#if SHC_VC4 &&                                                                 \
+    (SHC_RELEASE == 5031 || SHC_RELEASE == 5032 || SHC_RELEASE == 5101)
     il_node *next_use;
     il_node *copy;
 #else
@@ -789,7 +797,11 @@ il_node *SHC_CDECL common_expression_to_temp(il_node *head, node_list *stmt,
 #endif
     case IL_CAST:
         dst_rank = node_type_rank(head);
+#if defined(SHC_SF3)
+        src_rank = shcmdl_cast_operand_rank(head->child);
+#else
         src_rank = node_type_rank(head->child);
+#endif
         if (dst_rank > src_rank || src_rank == FLOAT_RANK ||
             src_rank == DOUBLE_RANK || src_rank == LDOUBLE_RANK) {
             eligible = 1;

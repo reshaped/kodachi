@@ -11,6 +11,9 @@
 #include "shcgen_reg_move.h"
 #include "shcgen_select.h"
 #include "shcgen_template_plan.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcgen_v4_rules.h"
+#endif
 
 // Whether ea, a cast's operand, may go unextended. Any ea but a register or
 // an immediate may, one with no mode included.
@@ -430,7 +433,13 @@ plan_operands:
         select_node_template(node, select, layout, 0, &node->desc->tmpl);
     }
 
+#if defined(SHC_SF3)
+    SHCGEN_RIGHT_FIRST_IN_OPERATOR(1);
+#endif
     reselect = resolve_operand_register_conflicts(node, left_opnd, right);
+#if defined(SHC_SF3)
+    SHCGEN_RIGHT_FIRST_IN_OPERATOR(0);
+#endif
 
     // An update reads its left operand and writes it. Where that is an integer,
     // pointer or float symbol outside GBR's sections, both accesses go through
@@ -546,6 +555,9 @@ plan_operands:
 
     if ((node->op == SHCGEN_IL_ADD || node->op == SHCGEN_IL_SUB) &&
         fold_address_add_sub(node, left_opnd, right) != 0) {
+#if defined(SHC_SF3)
+        SHCGEN_RIGHT_FIRST_DROP_PENDING();
+#endif
         return;
     }
 
@@ -854,12 +866,21 @@ plan_operands:
     if (reselect == 1) {
         select_node_template(node, select, layout, 0, &node->desc->tmpl);
     }
+#if defined(SHC_SF3)
+    shcgen_narrow_normalize(node);
+#endif
 
     apply_template_to_node(node, node->desc->tmpl, SHCGEN_SLOT_TEMPLATE, 0, 0,
                            result_reg_exclusion_mask(node), node);
+#if defined(SHC_SF3)
+    SHCGEN_RIGHT_FIRST_DROP_PENDING();
+#endif
 
-    if (node->op == SHCGEN_IL_B_AND &&
-        node->desc->usage == SHCGEN_USE_CONDITION) {
+    if (node->op == SHCGEN_IL_B_AND && node->desc->usage == SHCGEN_USE_CONDITION
+#if defined(SHC_SF3)
+        && !shcgen_and_test()
+#endif
+    ) {
         node->desc->eval_flags |= SHCGEN_CONDITION_READY;
         node->desc->selection_flags |= SHCGEN_USE_TST;
     }

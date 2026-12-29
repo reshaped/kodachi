@@ -4,6 +4,9 @@
 #include "shcpep_crt.h"
 #include "shcpep_debug.h"
 #include "shcpep_state.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 void SHC_CDECL merge_common_block_tails(shcpep_psd *rec)
 {
@@ -46,6 +49,11 @@ void SHC_CDECL merge_common_block_tails(shcpep_psd *rec)
         return;
     }
     mode = find_block_with_common_tail(&block_a, &block_b, &destination, rec);
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+    if (mode != 0 && shcpep_xjump_reject(rec->op, mode, g_common_tail_count)) {
+        mode = 0;
+    }
+#endif
     if (mode == 0) {
         return;
     }

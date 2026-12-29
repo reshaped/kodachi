@@ -3,8 +3,8 @@
 // On that pass pending names an operand to enter after the switch.
 // The declaration of op says why VC4.1 switches on a copy.
 #if SHC_VC4 &&                                                                 \
-    (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 ||                             \
-     SHC_RELEASE == 5032 || SHC_RELEASE == 5101) &&                            \
+    (SHC_RELEASE == 5010 || SHC_RELEASE == 5031 || SHC_RELEASE == 5032 ||      \
+     SHC_RELEASE == 5101) &&                                                   \
     !defined(COMMIT_LITERALS)
 op = rec->op;
 switch (op) {
@@ -100,6 +100,33 @@ case SHC_OP_EXIT:
     COUNT_EXIT_ADJUSTMENT();
     break;
 case SHC_OP_RETURN:
+#if defined(SHC_SF3)
+{
+    short saved_count = count_frame_saves((short)g_cur_func_idx);
+    if (shcpep_ret_mac()) {
+        if ((CURRENT_FRAME.mac_mask & SHCPEP_SAVE_MACL) != 0) {
+            saved_count--;
+        }
+        if ((CURRENT_FRAME.mac_mask & SHCPEP_SAVE_MACH) != 0) {
+            saved_count--;
+        }
+    }
+    if (saved_count >= 2) {
+        label = alloc_zeroed(sizeof(*label));
+        label->lab0 = rec->u1.ea1->labels->lab0;
+        if (g_driver_info_dup->pic == 0) {
+            if (!HAS_LONG(0, label)) {
+                new_bytes = 4;
+            }
+        } else {
+            COUNT_PIC_LITERAL(-4);
+        }
+        pool_free(label, sizeof(*label));
+    } else {
+        COUNT_EXIT_ADJUSTMENT();
+    }
+}
+#else
     if (count_frame_saves((short)g_cur_func_idx) >= 2) {
         label = alloc_zeroed(sizeof(*label));
         label->lab0 = rec->u1.ea1->labels->lab0;
@@ -114,7 +141,8 @@ case SHC_OP_RETURN:
     } else {
         COUNT_EXIT_ADJUSTMENT();
     }
-    break;
+#endif
+break;
 #endif
 #if SHC_VC6
 #include "immediate_literal_cases.inc"

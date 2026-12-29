@@ -97,7 +97,7 @@ def check(build: Path) -> None:
     # R26 and R28 accept the prefix "sh2". R31 recognizes the full CPU name.
     status, out, requests = run(binary, banner, ["a.c", "-cpu=sh2e"])
     assert status == OK and not out and len(requests) == 1, (status, out)
-    if build.name in ("r26", "r28"):
+    if build.name in ("r26", "r28", "saturn", "sf3"):
         assert b"_SH2\0" in requests[0]
         status, out, requests = run(binary, banner, ["a.c", "-lang=c"])
         assert status == FATAL and invalid in out, (status, out)

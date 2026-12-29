@@ -2,6 +2,9 @@
 #include "shcmdl/trace.h"
 #include "shcmdl_driver.h"
 #include "shcmdl_opt.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 il_node *SHC_CDECL apply_pattern_rule(il_node *node)
 {
@@ -95,7 +98,11 @@ il_node *SHC_CDECL simplify_mul_assign(il_node *node)
 
     res = node;
     if ((g_debug_flags & SHCMDL_DEBUG_PRODUCTS) != 0) {
+#if defined(SHC_SF3)
+        return shcmdl_mul_one_fold(node);
+#else
         return node;
+#endif
     }
     if ((node->child->flag & IL_HAS_VOLATILE) == 0 &&
         is_const_value(node->child->next, 0, (char)node->child->next->type) !=
@@ -259,8 +266,12 @@ il_node *SHC_CDECL simplify_and_or_assign(il_node *node)
         }
         if ((node->child->flag & IL_HAS_SIDE_EFFECT) == 0) {
             is_word = is_const_value(rhs, 0xffffU, (char)node->type);
-            if (is_word != 0 ||
-                is_const_value(rhs, 0xffU, (char)node->type) != 0) {
+            if ((is_word != 0 ||
+                 is_const_value(rhs, 0xffU, (char)node->type) != 0)
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+                && shcmdl_mask_to_cast(node, rhs, 2) != 0
+#endif
+            ) {
                 char cast_type;
 
                 tmp = copy_tree(COPY_SUBTREE, node->child);
@@ -369,7 +380,11 @@ il_node *SHC_CDECL simplify_mul(il_node *node)
     listno = node->listno;
     res = node;
     if ((g_debug_flags & SHCMDL_DEBUG_PRODUCTS) != 0) {
+#if defined(SHC_SF3)
+        return shcmdl_mul_one_fold(node);
+#else
         return node;
+#endif
     }
     if (node->parent->op == IL_MUL ||
         (node->parent->op == IL_SL &&

@@ -1,6 +1,9 @@
 // Weigh the registers and build their life ranges, coalesce copy webs, and
 // sort and merge ranges.
 #include "shcmdl_driver.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcmdl_v4_rules.h"
+#endif
 
 // Choose a parameter's slot test by type: fp where it takes a floating
 // argument register, else gp. Without floating argument registers, only an
@@ -101,6 +104,9 @@ void SHC_CDECL compute_lreg_priorities_and_life_areas(void)
             }
             node = id_use->node;
             if (node->symx >= 0 &&
+#if defined(SHC_SATURN)
+                shcmdl_register_weight() != 0 &&
+#endif
                 (g_symtab[node->symx].sclass == SYM_REGISTER ||
                  g_symtab[node->symx].sclass == SYM_REG_PARAM)) {
                 priority += REGISTER_KEYWORD_PRIORITY;
@@ -419,6 +425,11 @@ void SHC_CDECL choose_const_dominator(lreg *lr)
     loop_rec *loop;
     node_list *stmt;
 
+#if defined(SHC_SF3)
+    if (shcmdl_const_entry()) {
+        return;
+    }
+#endif
     data = lr->chain.data;
     // VC6 builds the originals of R04 and later only from these walks: from
     // the others, 220 of the function's 269 bytes differ. VC4.1 needs the

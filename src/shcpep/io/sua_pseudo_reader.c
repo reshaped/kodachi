@@ -1,6 +1,9 @@
 // Pseudo-instructions start with the position and expression number.
 // The remaining bytes depend on the opcode.
 #include "sua_fields.h"
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+#include "shcpep_v4_rules.h"
+#endif
 
 #define MSG_NO_PSEUDO_LAYOUT 4895
 #define SUA_MOV_LOC_MISC 0xc0
@@ -30,7 +33,11 @@ int SHC_CDECL read_sua_pseudo_instruction(shcpep_psd *rec)
             break;
         }
         rec->flg = 0;
+#if defined(SHC_SATURN) || defined(SHC_SF3)
+        rec->tmp = shcpep_return_tmp(1);
+#else
         rec->tmp = 1;
+#endif
         break;
     case SHC_OP_CALL:
         if (read_sua_bytes(bytes, 1) == 0) {
