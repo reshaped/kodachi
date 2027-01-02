@@ -7,17 +7,21 @@
 #include <string.h>
 
 #define LOAD_ADDRESS 0x8c010000U
-#define MAX_IMAGE (32U * 1024 * 1024)
+#define SH2_LOAD_ADDRESS 0x06004000U
 
 static void usage(FILE *out)
 {
-    fputs("Usage: kodachi carve [--base HEX] [--entry HEX]... [-o DIR] IMAGE\n"
+    fputs("Usage: kodachi carve [--sh2] [--base HEX] [--entry HEX]... [-o DIR] "
+          "IMAGE\n"
           "\n"
-          "Find likely code and literal pools in a little-endian Dreamcast "
-          "image.\n"
-          "Use an unpacked program, such as 1ST_READ.BIN.\n"
+          "Find likely code and literal pools in a little-endian Dreamcast\n"
+          "SH-4 or big-endian SH-2 image.\n"
+          "Use an unpacked program, such as 1ST_READ.BIN or 0.BIN.\n"
           "\n"
-          "  --base HEX   Load address (default 8c010000)\n"
+          "  --sh2        Decode big-endian SH-2 instead of little-endian "
+          "SH-4\n"
+          "  --base HEX   Load address (default 8c010000, or 06004000 with "
+          "--sh2)\n"
           "  --entry HEX  Trace code from a known function address\n"
           "  -o DIR       Write the map, symbols, references and splits to a "
           "new directory\n"
@@ -87,6 +91,7 @@ static int run(int argc, char **argv, uint32_t *entries)
     struct image im = {.base = LOAD_ADDRESS};
     const char *image = NULL;
     const char *directory = NULL;
+    bool have_base = false;
     int count = 0;
     if (argc == 2 && !strcmp(argv[1], "--help")) {
         usage(stdout);
@@ -102,7 +107,9 @@ static int run(int argc, char **argv, uint32_t *entries)
             usage(stdout);
             return 0;
         }
-        if (!strcmp(arg, "--base") || !strcmp(arg, "--entry")) {
+        if (!strcmp(arg, "--sh2")) {
+            im.sh2 = true;
+        } else if (!strcmp(arg, "--base") || !strcmp(arg, "--entry")) {
             uint32_t value;
             if (++i == argc || !address(argv[i], &value)) {
                 fprintf(
@@ -113,6 +120,7 @@ static int run(int argc, char **argv, uint32_t *entries)
             }
             if (!strcmp(arg, "--base")) {
                 im.base = value;
+                have_base = true;
             } else {
                 entries[count++] = value;
             }
@@ -124,6 +132,9 @@ static int run(int argc, char **argv, uint32_t *entries)
             usage(stderr);
             return 2;
         }
+    }
+    if (!have_base && im.sh2) {
+        im.base = SH2_LOAD_ADDRESS;
     }
     if (!image) {
         usage(stderr);
@@ -140,7 +151,9 @@ static int run(int argc, char **argv, uint32_t *entries)
     }
     for (int i = 0; i < count; ++i) {
         if (!anchor(&im, entries[i])) {
-            fprintf(stderr, "kodachi: no complete instruction at 0x%08x\n",
+            fprintf(stderr,
+                    "kodachi: invalid entry at 0x%08x (invalid or missing "
+                    "instruction or delay slot)\n",
                     entries[i]);
             status = 2;
             goto done;

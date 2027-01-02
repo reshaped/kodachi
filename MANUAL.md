@@ -4,15 +4,16 @@
 
 ## Read the map
 
-[Carve](README.md#carve) takes an unpacked, little-endian SH-4 image up to 32 MiB. The default load address is `8c010000`. For an overlay, set `--base` to the address of its first byte in RAM. Repeat `--entry` for each function you know.
+[Carve](README.md#carve) takes an unpacked little-endian SH-4 or big-endian SH-2 image up to 32 MiB. The default load address is `8c010000`, or `06004000` with `--sh2`. For an overlay, set `--base` to the address of its first byte in RAM. Repeat `--entry` for each function you know.
 
 ```sh
 build/kodachi carve --base 8c800000 --entry 8c800120 -o build/overlay overlay.bin
+build/kodachi carve --sh2 -o build/saturn 0.BIN
 ```
 
-Both options take even hexadecimal addresses. Each range includes its start and excludes its end. Omit `-o` to print the map or give it a new directory for all four reports.
+`--base` and `--entry` take even 32-bit hexadecimal addresses. The exclusive end of the image (`base + size`) must also fit in 32 bits. Carve rejects an entry if it cannot decode the instruction or its required delay slot. Each range includes its start and excludes its end. Omit `-o` to print the map or give it a new directory for all four reports.
 
-Subtract the load address from an address in `map.txt` to get its file offset. Targets in `refs.txt` can use another RAM alias. In this overlay, `0x0c800120`, `0x8c800120` and `0xac800120` all point to offset `0x120`.
+Subtract the load address from an address in `map.txt` to get its file offset. Targets in `refs.txt` can use another RAM alias. With `--base 8c800000`, `0x0c800120`, `0x8c800120` and `0xac800120` all name offset `0x120`. With the default SH-2 base, `0x06004120` and `0x26004120` both name offset `0x120`.
 
 | File | What to look for |
 |---|---|
@@ -61,7 +62,7 @@ make -j8 RELEASE=sf3
 build/sf3/shc -profile=3s -cpu=sh2 -division=cpu -optimize=1 -speed game.c -object=game.obj
 ```
 
-Pass `-profile=<name>` to `shc` (or set `SHC_PROFILE` when invoking stages directly). Individual rule environment variables still override the active profile. `-profile=r26` disables every pre-5.0 rule and reproduces stock R26.
+Pass `-profile=<name>` to `shc` (or set `SHC_PROFILE` when invoking stages directly). Individual rule environment variables still override the active profile. To reproduce stock R26, unset the individual rule overrides and pass `-profile=r26`.
 
 | Target | `-profile=` | Rule set |
 |---|---|---|

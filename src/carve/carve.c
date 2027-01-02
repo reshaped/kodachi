@@ -13,20 +13,40 @@ static bool main_ram(uint32_t address)
     return high == 0x0c || high == 0x8c || high == 0xac;
 }
 
+static bool sh2_ram(uint32_t address)
+{
+    return (address >> 29) <= 1;
+}
+
 uint32_t offset(const struct image *im, uint32_t address)
 {
     uint32_t pos = address - im->base;
-    if (pos >= im->size && main_ram(im->base) && main_ram(address)) {
-        pos = (address & 0xffffffU) - (im->base & 0xffffffU);
+    if (pos < im->size) {
+        return pos;
+    }
+    if (im->sh2) {
+        if (sh2_ram(address)) {
+            pos = (address ^ 0x20000000U) - im->base;
+        }
+    } else if (main_ram(address)) {
+        static const uint32_t banks[] = {0x0c000000U, 0x8c000000U, 0xac000000U};
+        for (unsigned i = 0; i < 3; ++i) {
+            pos = (banks[i] | (address & 0xffffffU)) - im->base;
+            if (pos < im->size) {
+                return pos;
+            }
+        }
     }
     return pos < im->size ? pos : UINT32_MAX;
 }
 
 uint32_t data_pointer(const struct image *im, uint32_t pc)
 {
+    if (pc > im->size || im->size - pc < 4 || ((im->base + pc) & 3)) {
+        return 0;
+    }
     enum kind kind = at(im, pc)->kind;
-    if (!((im->base + pc) & 3) && pc + 4 <= im->size &&
-        (kind == LONG || kind == UNKNOWN) && at(im, pc + 2)->kind == kind) {
+    if ((kind == LONG || kind == UNKNOWN) && at(im, pc + 2)->kind == kind) {
         uint32_t value = full(im, pc);
         if (value && offset(im, value) != UINT32_MAX) {
             return value;
@@ -146,6 +166,15 @@ static void mark_pool(struct image *im, uint32_t pc, uint32_t owner)
             at(im, pos + i)->marks |= POSSIBLE_DATA;
         }
     }
+    uint32_t addresses[2];
+    unsigned count = slot_pools(im, pc, addresses);
+    if (count && literal(half(im, pc + 2))) {
+        bool wide = half(im, pc + 2) >> 12 == 13;
+        for (unsigned i = 0; i < count; ++i) {
+            claim(im, offset(im, addresses[i]), wide ? 4 : 2,
+                  wide ? LONG : WORD, owner);
+        }
+    }
 }
 
 static bool padding(uint16_t op)
@@ -158,10 +187,11 @@ static bool starts_frame(const struct image *im, uint32_t target)
 {
     for (unsigned i = 0; i <= 4 && in_image(im, target); i += 2, target += 2) {
         uint16_t op = half(im, target);
-        if (push(op)) {
+        if (push(op, im->sh2)) {
             return true;
         }
-        if (pop(op) || padding(op) || !valid(op) || flow_of(op) != NEXT) {
+        if (pop(op, im->sh2) || padding(op) || !valid(op, im->sh2) ||
+            flow_of(op) != NEXT) {
             break;
         }
     }
@@ -190,7 +220,7 @@ static void jump(struct walk *walk, uint32_t pc, uint32_t target)
         return;
     }
     uint32_t owner = at(im, pc)->owner;
-    bool restored = pop(half(im, pc + 2));
+    bool restored = pop(half(im, pc + 2), im->sh2);
     if ((restored && half(im, target) != 0x000b) || starts_frame(im, target)) {
         transfer(walk, target, owner, JUMP);
         return;
@@ -298,6 +328,17 @@ static bool plausible(const struct image *im, uint32_t start)
             return false;
         }
         enum flow flow = flow_of(op);
+        uint32_t addresses[2];
+        if (delayed(flow) && literal(half(im, pc + 2))) {
+            unsigned count = slot_pools(im, pc, addresses);
+            unsigned width = half(im, pc + 2) >> 12 == 9 ? 2 : 4;
+            for (unsigned i = 0; i < count; ++i) {
+                uint32_t pos = offset(im, addresses[i]);
+                if (pos > im->size || width > im->size - pos) {
+                    return false;
+                }
+            }
+        }
         if (flow != NEXT) {
             if (flow == BRA || flow == COND || flow == COND_SLOT ||
                 flow == BSR) {
@@ -311,8 +352,9 @@ static bool plausible(const struct image *im, uint32_t start)
 
 static bool prologue(const struct image *im, uint32_t pc)
 {
-    return push(half(im, pc)) &&
-           (!pc || !push(half(im, pc - 2)) || at(im, pc - 2)->kind == LONG);
+    return push(half(im, pc), im->sh2) &&
+           (!pc || !push(half(im, pc - 2), im->sh2) ||
+            at(im, pc - 2)->kind > CODE);
 }
 
 // Use neighborhoods only to find uncalled code. Branches, calls and
@@ -328,7 +370,7 @@ static bool neighborhood(const struct image *im, uint32_t pos)
             ++code;
         }
         if (op >> 12 != 15 && prologue(im, pc) && plausible(im, pc)) {
-            if (push(half(im, pc + 2))) {
+            if (push(half(im, pc + 2), im->sh2)) {
                 return true;
             }
             save = true;
@@ -345,6 +387,9 @@ static bool neighborhood(const struct image *im, uint32_t pos)
 // the walk discovers that the preceding instruction falls through.
 static bool entry_boundary(const struct image *im, uint32_t pc)
 {
+    if (!pc) {
+        return true;
+    }
     const struct word *prev = at(im, pc - 2);
     if (prev->kind != CODE) {
         return true;
@@ -365,6 +410,9 @@ static bool entry_boundary(const struct image *im, uint32_t pc)
 
 static void mark_pointers(struct image *im)
 {
+    for (uint32_t pos = 0; pos < im->size; pos += 2) {
+        at(im, pos)->marks &= ~(REFERENCED | ODD_REFERENCE);
+    }
     for (uint32_t pos = (-im->base & 3U); pos + 4 <= im->size; pos += 4) {
         uint32_t address = data_pointer(im, pos);
         if (address) {
@@ -401,7 +449,8 @@ static void discover(struct walk *walk)
         }
     }
     trace(walk);
-    if (end && at(im, 0)->kind == UNKNOWN && plausible(im, 0)) {
+    if (end && at(im, 0)->kind == UNKNOWN && !data_pointer(im, 0) &&
+        plausible(im, 0)) {
         queue(walk, 0, 0, AFTER);
         trace(walk);
     }
@@ -484,7 +533,7 @@ static void replay(struct walk *walk, enum pass pass)
     for (uint32_t pc = 0; pc < end; pc += 2) {
         struct word *w = at(im, pc);
         if (w->owner == UINT32_MAX) {
-            *w = (struct word){0};
+            *w = (struct word){.marks = w->marks & POSSIBLE_DATA};
         }
     }
 }
@@ -513,9 +562,6 @@ static void entries(struct walk *walk)
     struct image *im = walk->im;
     discover(walk);
     uint32_t end = im->size & ~1U;
-    for (uint32_t pc = 0; pc < end; pc += 2) {
-        at(im, pc)->marks &= ~(REFERENCED | ODD_REFERENCE);
-    }
     prune(im);
     for (uint32_t pc = 2; pc < end; pc += 2) {
         struct word *w = at(im, pc);
@@ -529,7 +575,7 @@ static void entries(struct walk *walk)
     do {
         replay(walk, VALIDATE);
     } while (prune(im));
-    for (uint32_t pc = 2; pc < end; pc += 2) {
+    for (uint32_t pc = 0; pc < end; pc += 2) {
         struct word *w = at(im, pc);
         if ((w->marks & POSSIBLE_TAIL) && !w->reason && w->kind == CODE &&
             entry_boundary(im, pc)) {
@@ -542,16 +588,16 @@ static void entries(struct walk *walk)
     mark_pointers(im);
 }
 
-static bool restore(uint16_t op)
+static bool restore(const struct image *im, uint16_t op)
 {
-    return pop(op) || (op > 0x7f00 && op < 0x7f80);
+    return pop(op, im->sh2) || (op > 0x7f00 && op < 0x7f80);
 }
 
 // Unoptimized SHC can leave a second epilogue after the return.
 // Only join an exact repeat whose entry came from the boundary scan.
 static void join_epilogue(struct image *im, uint32_t pc)
 {
-    if (!pc || !restore(half(im, pc)) || at(im, pc - 2)->kind != CODE) {
+    if (!pc || !restore(im, half(im, pc)) || at(im, pc - 2)->kind != CODE) {
         return;
     }
     uint32_t end = pc;
@@ -563,7 +609,7 @@ static void join_epilogue(struct image *im, uint32_t pc)
             const struct word *slot = at(im, end + 2);
             uint16_t op = half(im, end + 2);
             if (slot->owner != pc || (slot->marks & REACHED) ||
-                (op != 0x0009 && !restore(op))) {
+                (op != 0x0009 && !restore(im, op))) {
                 return;
             }
             end += 4;
@@ -584,7 +630,7 @@ static void join_epilogue(struct image *im, uint32_t pc)
             }
             return;
         }
-        if (!restore(half(im, end))) {
+        if (!restore(im, half(im, end))) {
             return;
         }
         end += 2;
@@ -593,16 +639,20 @@ static void join_epilogue(struct image *im, uint32_t pc)
 
 // Keep the two ends of a local branch or a pool load in one piece.
 // reach[lo / 2] holds the greatest byte offset paired with lo.
-static void tie(const struct image *im, uint32_t *reach, uint32_t pc,
-                uint32_t dest)
+static void tie_span(uint32_t *reach, uint32_t pc, uint32_t dest)
 {
-    if (!in_image(im, dest)) {
-        return;
-    }
     uint32_t lo = pc < dest ? pc : dest;
     uint32_t hi = pc < dest ? dest : pc;
     if (reach[lo / 2] < hi) {
         reach[lo / 2] = hi;
+    }
+}
+
+static void tie(const struct image *im, uint32_t *reach, uint32_t pc,
+                uint32_t dest)
+{
+    if (in_image(im, dest)) {
+        tie_span(reach, pc, dest);
     }
 }
 
@@ -638,7 +688,7 @@ static void mark_fill(struct image *im)
 static void split(struct image *im, uint32_t *reach)
 {
     uint32_t end = im->size & ~1U;
-    memset(reach, 0, end / 2 * sizeof *reach);
+    memset(reach, 0, (im->size + 1) / 2 * sizeof *reach);
     for (uint32_t pc = 0; pc < end; pc += 2) {
         const struct word *w = at(im, pc);
         if (w->reason == AFTER) {
@@ -657,14 +707,34 @@ static void split(struct image *im, uint32_t *reach)
                 flow == COND_SLOT) {
                 tie(im, reach, pc, branch(pc, op));
             }
-            if (literal(op) || mova(op)) {
+            if (literal(op)) {
                 uint32_t pos = pool(im, pc);
                 tie(im, reach, pc, pos);
-                if (mova(op) && pos < im->size) {
-                    at(im, pos)->marks |= POSSIBLE_DATA;
-                }
                 if (op >> 12 == 13) {
                     tie(im, reach, pc, pos + 2);
+                }
+            } else if (mova(op)) {
+                uint32_t pos = pool(im, pc);
+                if (pos < im->size) {
+                    at(im, pos)->marks |= POSSIBLE_DATA;
+                    tie_span(reach, pc, pos);
+                }
+            }
+            uint32_t slot_addrs[2];
+            unsigned slot_count = slot_pools(im, pc, slot_addrs);
+            for (unsigned i = 0; i < slot_count; ++i) {
+                uint16_t slot = half(im, pc + 2);
+                uint32_t pos = offset(im, slot_addrs[i]);
+                if (literal(slot)) {
+                    if (pos < im->size) {
+                        tie(im, reach, pc + 2, pos);
+                        if (slot >> 12 == 13) {
+                            tie(im, reach, pc + 2, pos + 2);
+                        }
+                    }
+                } else if (pos < im->size) {
+                    at(im, pos)->marks |= POSSIBLE_DATA;
+                    tie_span(reach, pc + 2, pos);
                 }
             }
             if ((flow == BRAF || flow == BSRF) && (w->marks & RESOLVED)) {
@@ -686,16 +756,16 @@ static void split(struct image *im, uint32_t *reach)
     }
     mark_fill(im);
     uint32_t limit = 0;
-    for (uint32_t pos = 0; pos < end; pos += 2) {
+    for (uint32_t pos = 0; pos < im->size; pos += 2) {
         struct word *w = at(im, pos);
         if (pos > limit && w->reason && (im->base + pos) % 4 == 0) {
             w->marks |= SPLIT;
         }
-        if (pos <= limit && limit && w->kind == UNKNOWN) {
-            w->marks |= SPAN;
-        }
         if (reach[pos / 2] > limit) {
             limit = reach[pos / 2];
+        }
+        if (pos <= limit && limit && w->kind == UNKNOWN) {
+            w->marks |= SPAN;
         }
     }
 }

@@ -104,6 +104,15 @@ static void references(FILE *out, const struct image *im)
                         call ? "call" : "jump");
             }
         }
+        uint32_t slot_targets[2];
+        unsigned slot_count = slot_pools(im, pc, slot_targets);
+        for (unsigned i = 0; i < slot_count; ++i) {
+            uint16_t slot = half(im, pc + 2);
+            reference(out, from + 2, slot_targets[i],
+                      mova(slot)        ? "mova"
+                      : slot >> 12 == 9 ? "mov.w"
+                                        : "mov.l");
+        }
     }
 }
 

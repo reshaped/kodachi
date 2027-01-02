@@ -1,4 +1,4 @@
-"""Exercise the command on small, hand-assembled SH-4 programs."""
+"""Exercise the command on small, hand-assembled SH-4 and SH-2 programs."""
 
 from pathlib import Path
 import struct
@@ -9,11 +9,16 @@ import unittest
 
 KODACHI = Path('build/kodachi')
 BASE = 0x8c010000
+SH2_BASE = 0x06004000
 RTS, NOP = 0x000b, 0x0009
 
 
 def words(*ops):
     return struct.pack(f'<{len(ops)}H', *ops)
+
+
+def be_words(*ops):
+    return struct.pack(f'>{len(ops)}H', *ops)
 
 
 def rows(path):
@@ -36,11 +41,15 @@ class Carve(unittest.TestCase):
             self.assertEqual(proc.stderr, '')
         return proc.stdout
 
-    def carve(self, data, *args, base=BASE):
+    def carve(self, data, *args, base=None):
         self.image.write_bytes(data)
         self.run_number += 1
         folder = self.root / f'part{self.run_number}'
-        if base != BASE:
+        sh2 = '--sh2' in args
+        default_base = SH2_BASE if sh2 else BASE
+        if base is None:
+            base = default_base
+        elif base != default_base:
             args = ('--base', hex(base), *args)
         self.invoke(*args, '-o', folder, self.image)
         parts = rows(folder / 'map.txt')
@@ -65,7 +74,9 @@ class Carve(unittest.TestCase):
         for _, target, kind in self.refs:
             if target.startswith('0x'):
                 addr = int(target, 16)
-                if base >> 24 in ram and addr >> 24 in ram:
+                if sh2 and (base >> 29) <= 1 and (addr >> 29) <= 1:
+                    addr = (base & 0xe0000000) | (addr & 0x1fffffff)
+                elif not sh2 and base >> 24 in ram and addr >> 24 in ram:
                     addr = (base & 0xff000000) | (addr & 0xffffff)
                 targets.add((addr - base, kind))
         for start, end, kind, owner, why in self.regions:
@@ -548,6 +559,224 @@ class Carve(unittest.TestCase):
         self.assertEqual(symbols.read_text(), 'mine')
         self.invoke('--base', 'fffffffc', self.image, status=1)
         self.invoke('--base', '1001', self.image, status=2)
+
+    def test_lds_does_not_clobber_source_register(self):
+        # Direct LDS/LDC and TAS.B read Rn without modifying it; LDS.L @Rn+ advances Rn.
+        for op, target in [(0x481a, '0x8c010010'), (0x482a, '0x8c010010'),
+                           (0x481e, '0x8c010010'), (0x481b, '0x8c010010'),
+                           (0x4816, 'R8')]:
+            self.carve(words(0xd802, op, 0x482b, NOP, RTS, NOP, 16, 0x8c01, RTS, NOP),
+                       '--entry', '8c010000')
+            self.assertIn((4, target, 'jump'), self.refs)
+
+    def test_sh2_big_endian_pools_and_cache_through_aliases(self):
+        # Default --sh2 base is 0x06004000; 0x26004000 is its uncached mirror.
+        for high in (0x0600, 0x2600):
+            self.carve(be_words(0xd102, 0x410b, NOP, RTS, NOP, 0,
+                                high, 0x4010, RTS, NOP), '--sh2')
+            self.assertEqual(self.regions[-1], (16, 20, 'code', 16, 'call'))
+            self.assertIn((2, f'0x{high:04x}4010', 'call'), self.refs)
+            self.assertIn((12, f'0x{high:04x}4010', 'pointer'), self.refs)
+        # Low work RAM (0x00200000) and its uncached mirror (0x20200000) also alias.
+        self.carve(be_words(0xd102, 0x410b, NOP, RTS, NOP, 0,
+                            0x2020, 0x0010, RTS, NOP),
+                   '--sh2', base=0x00200000)
+        self.assertEqual(self.regions[-1], (16, 20, 'code', 16, 'call'))
+        # Flag order between --base and --sh2 must not change the base.
+        out_a = self.invoke('--sh2', '--base', '06078000', self.image)
+        out_b = self.invoke('--base', '06078000', '--sh2', self.image)
+        self.assertEqual(out_a, out_b)
+        self.assertIn('0x06078000', out_a)
+
+    def test_sh2_rejects_sh4_only_opcodes_and_keeps_sr_unbanked(self):
+        # SH-2 has no FPU, dynamic shifts, cache prefetches or banked registers.
+        for bad in (0xf00c, 0xffcb, 0x410c, 0x410d, 0x0183, 0x0182, 0x016a, 0x413e):
+            self.image.write_bytes(be_words(bad, RTS, NOP))
+            self.invoke('--sh2', '--entry', '06004000', self.image, status=2)
+        # On SH-2, LDC R2,SR changes the interrupt mask without switching R0..R7.
+        # LDC.L @R1+,SR still post-increments R1.
+        for op, target in [(0x420e, '0x06004010'), (0x4107, 'R1')]:
+            self.carve(be_words(0xd102, op, 0x410b, NOP, RTS, NOP,
+                                0x0600, 0x4010, RTS, NOP), '--sh2')
+            self.assertIn((4, target, 'call'), self.refs)
+
+    def test_sh2_delay_slot_pc_relative_loads(self):
+        # On SH-2, BRA +8 sets PC to 0x06004008 + 2 in its slot: MOV.L @(2,PC)
+        # reads 0x06004010 (+16), not sequential +12.
+        self.carve(be_words(0xa002, 0xd102, 0xffff, 0xffff, RTS, NOP,
+                            0xffff, 0xffff, 0x4f22, 0x4f22, RTS, NOP),
+                   '--sh2', '--entry', '06004000')
+        self.assertIn((12, 16, 'unknown', None, '-'), self.regions)
+        self.assertIn((16, 20, 'long', 0, '-'), self.regions)
+        self.assertIn((2, '0x06004010', 'mov.l'), self.refs)
+        # MOV.W @(3,PC) in BRA +8's slot reads 0x0600400a + 6 = 0x06004010 (+16).
+        self.carve(be_words(0xa002, 0x9103, 0xffff, 0xffff, RTS, NOP,
+                            0xffff, 0xffff, 0x4f22, 0xffff),
+                   '--sh2', '--entry', '06004000')
+        self.assertIn((16, 18, 'word', 0, '-'), self.regions)
+        self.assertIn((2, '0x06004010', 'mov.w'), self.refs)
+        # MOVA @(2,PC) in BRA +8's slot protects +16 from being marked as fill.
+        for slot, kind in [(NOP, 'fill'), (0xc702, 'unknown')]:
+            self.carve(be_words(0xa002, slot, 0xffff, 0xffff, 0x6102, RTS, NOP,
+                                0, 0, 0, RTS, NOP),
+                       '--sh2', '--entry', '06004000', '--entry', '06004014')
+            self.assertEqual((2, '0x06004010', 'mova') in self.refs, slot != NOP)
+            self.assertIn((14, 20, kind, None, '-'), self.regions)
+        # Resolved JSR @R1 to +16 resolves MOV.L @(2,PC) in its slot to +24.
+        self.carve(be_words(0xd102, 0x410b, 0xd402, RTS, NOP, 0xffff,
+                            0x0600, 0x4010, RTS, NOP, 0xffff, 0xffff,
+                            0x4f22, 0x4f22),
+                   '--sh2', '--entry', '06004000')
+        self.assertIn((24, 28, 'long', 0, '-'), self.regions)
+        self.assertIn((4, '0x06004018', 'mov.l'), self.refs)
+        # Unknown transfer targets accept the SH-2 slot but leave it unresolved.
+        self.carve(be_words(RTS, 0xd101, 0xffff, 0xffff, 0x1234, 0x5678),
+                   '--sh2', '--entry', '06004000')
+        self.assertEqual(self.regions, [(0, 4, 'code', 0, 'entry'),
+                                        (4, 12, 'unknown', None, '-')])
+        self.assertEqual(self.refs, [])
+
+    def test_sh2_macsave_frame_and_big_endian_switch(self):
+        # STS.L MACL,@-R15 / LDS.L @R15+,MACL acts as a frame save/restore.
+        self.carve(be_words(0x4f12, 0xa000, 0x4f16, RTS, NOP), '--sh2')
+        self.assertIn((6, 10, 'code', 6, 'jump'), self.regions)
+        restore = be_words(0x7f08, 0x4f16, 0x4f26, RTS, NOP)
+        self.carve(be_words(0x4f22, 0x4f12, 0x7ff8) + restore * 2, '--sh2')
+        self.assertEqual(self.regions, [(0, 26, 'code', 0, 'boundary')])
+        # Big-endian word and long BRAF switch tables.
+        self.carve(be_words(0xe102, 0x3012, 0x890b, 0x4000, 0x6103, 0xc702,
+                            0x001d, 0x0023, NOP, 0, 6, 10, RTS, NOP, RTS, NOP),
+                   '--sh2')
+        self.assertIn((20, 24, 'case.w', 0, '-'), self.regions)
+        self.assertIn((20, '0x06004018', 'case'), self.refs)
+        self.assertIn((22, '0x0600401c', 'case'), self.refs)
+        self.carve(be_words(0x9106, 0x3412, 0x890c, 0x4408, 0xc702, 0x004e,
+                            0x0023, NOP, 2, 0, 0, 12, 0, 16, RTS, NOP, RTS, NOP),
+                   '--sh2')
+        self.assertIn((20, 28, 'case.l', 0, '-'), self.regions)
+        self.assertIn((20, '0x0600401c', 'case'), self.refs)
+        self.assertIn((24, '0x06004020', 'case'), self.refs)
+
+    def test_pointer_table_at_image_base(self):
+        # At 0x06078000, 0x06078008 decodes as MUL.L R0,R6 + MOV.B R0,@(8,R0),
+        # so offset 0 is otherwise a plausible basic block into the first entry.
+        img = be_words(
+            0x0607, 0x8008, 0x0607, 0x8010,
+            0x4f22, 0x4f26, RTS, NOP,
+            0x4f22, 0x4f26, RTS, NOP,
+        )
+        self.carve(img, '--sh2', base=0x06078000)
+        self.assertEqual(self.regions[0], (0, 8, 'unknown', None, '-'))
+        self.assertIn((8, 16, 'code', 8, 'pointer'), self.regions)
+        self.assertIn((16, 24, 'code', 16, 'pointer'), self.regions)
+
+    def test_switch_count_in_call_slot_is_rejected(self):
+        # BSR runs after its delay slot, so the callee may overwrite R1 before CMP/HS.
+        self.carve(words(0xb00a, 0xe102, 0x3012, 0x8909, 0x4000, 0x6103, 0xc702,
+                         0x001d, 0x0023, NOP, 0xffff, 2, 6, RTS, NOP, RTS, NOP),
+                   '--entry', '8c010000')
+        self.assertIn((16, 'R0', 'jump'), self.refs)
+        self.assertFalse(any(kind == 'case' for _, _, kind in self.refs))
+
+    def test_uncertain_float_upper_word_is_not_fill(self):
+        # With FPSCR.SZ unknown, the second longword after MOVA + FMOV must not become fill.
+        self.carve(words(0xc701, 0xf208, RTS, NOP, 0, 0, 0, 0, RTS, NOP),
+                   '--entry', '8c010000', '--entry', '8c010010')
+        self.assertIn((8, 12, 'long', 0, '-'), self.regions)
+        self.assertIn((12, 16, 'unknown', None, '-'), self.regions)
+
+    def test_backward_tail_call_to_offset_zero(self):
+        self.carve(words(RTS, NOP, 0xaffc, NOP), '--entry', '8c010004')
+        self.assertEqual(self.regions, [(0, 4, 'code', 0, 'jump'),
+                                        (4, 8, 'code', 4, 'entry')])
+
+    def test_backward_slot_reference_includes_lower_endpoint_in_split(self):
+        # BRA to base - 2 sets PC to base in its slot; MOVA @(0,PC) ties +6 back to +0.
+        self.carve(be_words(0xffff, 0xffff, 0xaffb, 0xc700),
+                   '--sh2', '--entry', '06004004')
+        self.assertEqual(self.units, [0])
+
+    def test_withdrawn_pointer_to_odd_trailing_byte_leaves_no_symbol(self):
+        # 0x0c120014 at +12 names the trailing byte +20 until AFTER claims +12..+20 as code.
+        data = (words(0x4f22, 0x2fe6, 0x6ef6, 0x4f26, RTS, NOP,
+                      0x0014, 0x0c12, RTS, NOP) + b'\xff')
+        self.carve(data, '--entry', '8c120000', base=0x8c120000)
+        self.assertIn((12, 20, 'code', 12, 'boundary'), self.regions)
+        self.assertNotIn(20, self.symbols)
+
+    def test_unreachable_inverted_switch_guard_is_rejected(self):
+        # BRA skips an unreached inverted guard directly to the shift at +12.
+        self.carve(words(0xa004, NOP, 0xe102, 0x3012, 0x8b01, 0xa00b, NOP,
+                         0x4000, 0x6103, 0xc702, 0x001d, 0x0023, NOP, 0,
+                         6, 10, RTS, NOP, RTS, NOP), '--entry', '8c010000')
+        self.assertIn((22, 'R0', 'jump'), self.refs)
+        self.assertFalse(any(kind == 'case' for _, _, kind in self.refs))
+
+    def test_float_load_ignores_data_word_matching_fmov(self):
+        # +0 claims +10 (0xf008) as WORD; pointer-seeded +6 falls into MOVA at +8.
+        self.carve(words(0x9103, RTS, NOP, 0x8901, 0xc703, 0xf008, RTS, NOP,
+                         6, 0x8c01, 0xffff, 0xffff, 0x4f22, 0x4f22),
+                   '--entry', '8c010000')
+        self.assertIn((10, 12, 'word', 0, '-'), self.regions)
+        self.assertNotIn((24, 28, 'long', 6, '-'), self.regions)
+
+    def test_conditional_sh2_slot_load_with_converging_longword_pc(self):
+        # At +2, BT/S +1 has slot PCs base + 8 and base + 10, which both round to base + 8.
+        self.carve(be_words(NOP, 0x8d01, 0xd102, NOP, RTS, NOP,
+                            0xffff, 0xffff, 0x4f22, 0x4f22),
+                   '--sh2', '--entry', '06004000')
+        self.assertIn((16, 20, 'long', 0, '-'), self.regions)
+        self.assertEqual([r for r in self.refs if r[2] == 'mov.l'],
+                         [(4, '0x06004010', 'mov.l')])
+        # MOV.W @(2,PC) at +4 does not round, so it records both taken (+14) and fallthrough (+12).
+        self.carve(be_words(NOP, 0x8d01, 0x9102, NOP, RTS, NOP,
+                            0x4f22, 0x4f22, 0xffff),
+                   '--sh2', '--entry', '06004000')
+        self.assertIn((12, 16, 'word', 0, '-'), self.regions)
+        self.assertEqual([r for r in self.refs if r[2] == 'mov.w'],
+                         [(4, '0x0600400e', 'mov.w'), (4, '0x0600400c', 'mov.w')])
+
+    def test_float_load_discards_misaligned_cursor_without_dropping_aligned_quadword(self):
+        # Load 1 (@R0+, SZ unknown -> +4 or +8), Load 2 (@R0+, SZ=0 -> +8 or +12),
+        # Load 3 (@R0, SZ=1 -> +8 reaches +16 while misaligned +12 is discarded).
+        data = words(
+            0xc707,        # +0:  MOVA @(7,PC),R0 -> +32
+            0xf209,        # +2:  FMOV.S @R0+,FR2
+            0xe100,        # +4:  MOV #0,R1
+            0x416a,        # +6:  LDS R1,FPSCR (SZ=0)
+            0xf309,        # +8:  FMOV.S @R0+,FR3
+            0xf3fd,        # +10: FSCHG (SZ=1)
+            0xf408,        # +12: FMOV @R0,DR4
+            RTS, NOP,      # +14..+18
+            0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            RTS, NOP,
+        )
+        self.carve(data, '--entry', '8c010000', '--entry', '8c010030')
+        self.assertIn((32, 48, 'long', 0, '-'), self.regions)
+
+    def test_word_literal_matching_push_does_not_hide_following_prologue(self):
+        # Sparse block at +1024 (no RTS/JSR, <16 code words): +1032 is WORD 0x2fe6,
+        # and pointer-backed +1034 needs prologue() to trace in a non-dense block.
+        head = words(RTS, NOP, 0, 0, 1034, 0x8c01).ljust(1024, b'\xff')
+        tail = words(0x9102, 0xaffd, NOP, 0xffff, 0x2fe6, 0x2fe6, 0x412b, NOP)
+        self.carve(head + tail, '--entry', '8c010000', '--entry', '8c010400')
+        self.assertIn((1032, 1034, 'word', 1024, '-'), self.regions)
+        self.assertIn((1034, 1040, 'code', 1034, 'pointer'), self.regions)
+
+    def test_alias_lookup_across_region_boundary(self):
+        # 8-byte SH-2 image at 0x1ffffffc spans into 0x20000000..0x20000003.
+        data = be_words(0x0000, 0x0000, RTS, NOP)
+        self.image.write_bytes(data)
+        out = self.invoke('--sh2', '--base', '1ffffffc', '--entry', '0x00000000', self.image)
+        self.assertIn('0x20000000  0x20000004  code     0x20000000  entry', out)
+
+    def test_mova_targeting_odd_final_byte_stays_in_split(self):
+        # 9-byte image: MOVA @(1,PC),R0 at +0 addresses byte +8, keeping +0..+9 in one unit.
+        self.carve(words(0xc701, RTS, NOP, 0xffff) + b'\x2a', '--entry', '8c010000')
+        self.assertEqual(self.units, [0])
+        splits = rows(self.root / f'part{self.run_number}' / 'splits.txt')
+        self.assertEqual(len(splits), 1)
 
 
 if __name__ == '__main__':

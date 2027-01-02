@@ -47,22 +47,26 @@ def check_switch(driver: Path, carver: Path, work: Path) -> None:
     cases = "".join(f"case {i}: return (bonus ^ {i + 1}) + {i};\n" for i in range(16))
     (work / "score.c").write_text("int score(unsigned rank, int bonus) { switch (rank) {\n"
                                   + cases + "default: return -1; } }\n")
-    for opt in ("-op=0", "-op=1"):
-        (work / "score.obj").unlink(missing_ok=True)
-        subprocess.run([driver, "-cpu=sh4", "-endian=little", "-speed", opt, "score.c", "-object=score.obj"],
-                       cwd=work, env={}, check=True, capture_output=True, timeout=30)
-        image = bytearray()
-        for offset, chunk in text_records(work / "score.obj"):
-            gap = offset - len(image)
-            assert gap in (0, 2), (offset, len(image))
-            image.extend(bytes(gap))
-            image.extend(chunk)
-        (work / "score.bin").write_bytes(image)
-        report = subprocess.check_output([carver, "carve", "--base", "0", "score.bin"],
-                                         cwd=work, text=True, timeout=10)
-        table, = [line.split() for line in report.splitlines() if "case.w" in line]
-        assert int(table[1], 16) - int(table[0], 16) == 16 * 2, report
-        assert "unknown" not in report, report
+    for shc_flags, carve_flags in (
+        (("-cpu=sh4", "-endian=little"), ()),
+        (("-cpu=sh2",), ("--sh2",)),
+    ):
+        for opt in ("-op=0", "-op=1"):
+            (work / "score.obj").unlink(missing_ok=True)
+            subprocess.run([driver, *shc_flags, "-speed", opt, "score.c", "-object=score.obj"],
+                           cwd=work, env={}, check=True, capture_output=True, timeout=30)
+            image = bytearray()
+            for offset, chunk in text_records(work / "score.obj"):
+                gap = offset - len(image)
+                assert gap in (0, 2), (offset, len(image))
+                image.extend(bytes(gap))
+                image.extend(chunk)
+            (work / "score.bin").write_bytes(image)
+            report = subprocess.check_output([carver, "carve", *carve_flags, "--base", "0", "score.bin"],
+                                             cwd=work, text=True, timeout=10)
+            table, = [line.split() for line in report.splitlines() if "case.w" in line]
+            assert int(table[1], 16) - int(table[0], 16) == 16 * 2, report
+            assert "unknown" not in report, report
 
 
 def check_profiles(driver: Path, work: Path) -> None:
